@@ -124,6 +124,8 @@
   .cycle i.on { background: var(--accent); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 65%, transparent); }
   .cycle i.now { animation: pulseBar 1.6s ease-in-out infinite; }
   @keyframes pulseBar { 0%,100% { background: rgba(255,255,255,.12); } 50% { background: color-mix(in srgb, var(--accent) 55%, transparent); } }
+  .credit { position: fixed; left: 14px; bottom: 9px; z-index: 4; font-size: .72rem; color: rgba(255,255,255,.5); opacity: 0; transition: opacity .8s ease; pointer-events: none; }
+  .credit.show { opacity: 1; }
   .ver { position: fixed; right: 12px; bottom: 8px; z-index: 4; font-size: .68rem; color: rgba(255,255,255,.38); font-variant-numeric: tabular-nums; pointer-events: none; user-select: none; }
   .hidden { display: none !important; }
 
@@ -222,7 +224,8 @@
 </main>
 
 <div class="cycle" id="cycle" aria-label="Concentraciones del día hacia el descanso largo"><i></i><i></i><i></i><i></i></div>
-<div class="ver" id="ver">v23 · 13 dic 23:15</div>
+<div class="credit" id="credit"></div>
+<div class="ver" id="ver">v24 · 13 dic 23:45</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -384,6 +387,30 @@
     };
   })();
 
+  // ======================= Música del descanso (audio/descanso.mp3) =======================
+  const REST_CREDIT = "♪ Journey · usada con permiso";   // <- crédito (falta añadir el artista)
+  const restMusic = (() => {
+    const VOL_REST = 0.7;                               // <- volumen (0 a 1)
+    let el = null, fade = null, ok = null;
+    function ensure() {
+      if (el) return;
+      el = new Audio("audio/descanso.mp3"); el.loop = true; el.volume = 0; el.preload = "auto";
+      el.addEventListener("error", () => { ok = false; showCredit(false); });
+    }
+    function showCredit(v) { const c = $("credit"); if (c) { c.textContent = REST_CREDIT; } if (c) c.classList.toggle("show", !!v && !!REST_CREDIT); }
+    function ramp(to, ms) {
+      clearInterval(fade); const from = el.volume, t0 = performance.now();
+      fade = setInterval(() => {
+        const k = Math.min(1, (performance.now() - t0) / ms); el.volume = from + (to - from) * k;
+        if (k >= 1) { clearInterval(fade); if (to === 0) el.pause(); }
+      }, 30);
+    }
+    return {
+      on() { ensure(); if (ok === false) return; el.play().then(() => { ok = true; ramp(VOL_REST, 1200); showCredit(true); }).catch(() => { ok = false; }); },
+      off() { if (el && !el.paused) ramp(0, 400); showCredit(false); },
+    };
+  })();
+
   // ======================= Fondo: ondas senoidales =======================
   (function waves() {
     const cv = $("waves"), g = cv.getContext("2d");
@@ -455,10 +482,10 @@
     }
     endAt = Date.now() + remaining * 1000;
     ticker = setInterval(tick, 250);
-    if (mode === "focus") noise.on();
+    if (mode === "focus") noise.on(); else restMusic.on();
     render();
   }
-  function stop() { if (ticker) clearInterval(ticker); ticker = null; endAt = null; noise.off(); render(); }
+  function stop() { if (ticker) clearInterval(ticker); ticker = null; endAt = null; noise.off(); restMusic.off(); render(); }
   function tick() {
     remaining = Math.max(0, Math.round((endAt - Date.now()) / 1000));
     render();
