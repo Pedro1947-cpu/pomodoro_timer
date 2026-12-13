@@ -207,7 +207,7 @@
   <div class="quote">«¿De veras vale la pena la comodidad de la dejadez?»</div>
 </main>
 
-<div class="ver" id="ver">v18 · 13 dic 22:30</div>
+<div class="ver" id="ver">v19 · 13 dic 22:40</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -364,6 +364,15 @@
     };
   })();
 
+  // ======================= El tiempo sobrevive a las recargas =======================
+  const TKEY = "miPomodoro.timer";
+  let timerReady = false;
+  function saveTimer() {
+    if (!timerReady) return;
+    try { localStorage.setItem(TKEY, JSON.stringify({ mode, remaining, endAt: ticker ? endAt : null })); } catch {}
+  }
+  function loadTimer() { try { return JSON.parse(localStorage.getItem(TKEY) || "null"); } catch { return null; } }
+
   function setMode(m) { stop(); mode = m; total = MINUTES[m] * 60; remaining = total; render(); }
   function start() {
     if (ticker) return;
@@ -401,6 +410,7 @@
     { const f = (100 * (1 - remaining / total)) + "%"; $("bar").style.width = f; $("dot").style.left = f; }
     document.title = `${pad(m)}:${pad(s)} · ${MODES[mode].tab}`;
     $("stage").classList.toggle("running", !!ticker);
+    saveTimer();
     const touched = ticker || remaining < total;
     $("stage").classList.toggle("paused", !ticker && remaining < total);   // la frase solo se ve en pausa
     document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", b.dataset.mode === mode ? "true" : "false"));
@@ -562,7 +572,28 @@
   });
 
   // ======================= Arranque =======================
-  setMode("focus"); renderTabs(); renderStreak();
+  (function restore() {
+    const t = loadTimer();
+    const m = t && MODES[t.mode] ? t.mode : "focus";
+    setMode(m);                                              // deja el temporizador completo de esa fase
+    if (t && t.mode === m) {
+      if (t.endAt) {                                         // estaba en marcha cuando se recargó / cerró
+        const left = Math.round((t.endAt - Date.now()) / 1000);
+        if (left > 0 && left <= total) {
+          remaining = left; endAt = t.endAt; ticker = setInterval(tick, 250);
+          // el navegador no deja sonar hasta que haya un gesto: el ruido arranca con la primera pulsación
+          if (mode === "focus") {
+            const go = () => { noise.on(); ["keydown", "pointerdown"].forEach((ev) => removeEventListener(ev, go, true)); };
+            ["keydown", "pointerdown"].forEach((ev) => addEventListener(ev, go, true));
+          }
+        }                                                    // si ya terminó mientras estaba cerrada: fase completa, sin contar
+      } else if (t.remaining > 0 && t.remaining <= total) {
+        remaining = t.remaining;                             // estaba en pausa
+      }
+    }
+  })();
+  timerReady = true;
+  renderTabs(); renderStreak();
 })();
 </script>
 </body>
