@@ -225,7 +225,7 @@
 
 <div class="cycle" id="cycle" aria-label="Concentraciones del día hacia el descanso largo"><i></i><i></i><i></i><i></i></div>
 <div class="credit" id="credit"></div>
-<div class="ver" id="ver">v25 · 13 dic 23:55</div>
+<div class="ver" id="ver">v26 · 13 dic 23:58</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -390,7 +390,7 @@
   // ======================= Música del descanso (audio/descanso.mp3) =======================
   const REST_CREDIT = "♪ Journey — luvis · usada con permiso";   // <- crédito
   const restMusic = (() => {
-    const VOL_REST = 0.7;                               // <- volumen (0 a 1)
+    const VOL_REST = 1;                                 // <- volumen (0 a 1): 1 = tal cual el archivo
     let el = null, fade = null, ok = null;
     function ensure() {
       if (el) return;
@@ -406,8 +406,8 @@
       }, 30);
     }
     return {
-      on() { ensure(); if (ok === false) return; el.play().then(() => { ok = true; ramp(VOL_REST, 1200); showCredit(true); }).catch(() => { ok = false; }); },
-      off() { if (el && !el.paused) ramp(0, 400); showCredit(false); },
+      on() { ensure(); if (ok === false) return; el.volume = VOL_REST; el.play().then(() => { ok = true; showCredit(true); }).catch(() => { ok = false; }); },
+      off() { if (el && !el.paused) el.pause(); showCredit(false); },
     };
   })();
 
