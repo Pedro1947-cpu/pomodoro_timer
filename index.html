@@ -40,6 +40,12 @@
   body.rest .bg2 { opacity: 1; }
   body { transition: --accent .6s ease, --ring-a .6s ease; }
   body.rest { --accent: #4ade80; --accent-2: #86efac; --ring-a: #d3fbe0; }
+  /* Fondo: cuadrícula + ondas senoidales (siguen el color de la fase) */
+  .grid { position: fixed; inset: 0; pointer-events: none;
+    background-image: linear-gradient(rgba(255,255,255,.055) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.055) 1px, transparent 1px);
+    background-size: 44px 44px; background-position: center center;
+    -webkit-mask-image: radial-gradient(ellipse at 50% 45%, #000 20%, transparent 80%); mask-image: radial-gradient(ellipse at 50% 45%, #000 20%, transparent 80%); }
+  #waves { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .shade { position: fixed; inset: 0; background:
       radial-gradient(ellipse at 50% 45%, rgba(0,0,0,calc(var(--shade) * .5)) 0%, rgba(0,0,0,var(--shade)) 70%, rgba(0,0,0,calc(var(--shade) + .25)) 100%); }
 
@@ -189,6 +195,8 @@
 
 <div class="bg"></div>
 <div class="bg2"></div>
+<div class="grid"></div>
+<canvas id="waves"></canvas>
 <div class="shade"></div>
 
 
@@ -207,7 +215,7 @@
   <div class="quote">«¿De veras vale la pena la comodidad de la dejadez?»</div>
 </main>
 
-<div class="ver" id="ver">v19 · 13 dic 22:40</div>
+<div class="ver" id="ver">v20 · 13 dic 22:50</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -362,6 +370,45 @@
       },
       off() { if (el && !el.paused) ramp(0, 300); offGenerated(); },
     };
+  })();
+
+  // ======================= Fondo: ondas senoidales =======================
+  (function waves() {
+    const cv = $("waves"), g = cv.getContext("2d");
+    const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let W = 0, H = 0, rgb = [167, 139, 250], tick = 0;
+    function size() {
+      const d = Math.min(window.devicePixelRatio || 1, 2);
+      W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
+    }
+    function readColor() {
+      const m = getComputedStyle(document.body).getPropertyValue("--accent").match(/[\d.]+/g);
+      if (m && m.length >= 3) rgb = [+m[0], +m[1], +m[2]];
+      else { const h = getComputedStyle(document.body).getPropertyValue("--accent").trim(); if (/^#[0-9a-f]{6}$/i.test(h)) rgb = [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16)); }
+    }
+    // cada onda: altura (fracción de la pantalla), amplitud, longitud de onda, velocidad, fase
+    const WAVES = [
+      { y: .70, a: 46, l: 520, v: .00032, p: 0,   al: .55 },
+      { y: .76, a: 38, l: 380, v: -.00045, p: 1.7, al: .42 },
+      { y: .82, a: 30, l: 290, v: .00058, p: 3.1, al: .32 },
+      { y: .88, a: 22, l: 220, v: -.00071, p: 4.6, al: .24 },
+    ];
+    function draw(t) {
+      g.clearRect(0, 0, W, H);
+      if (tick++ % 20 === 0) readColor();
+      for (const w of WAVES) {
+        g.beginPath();
+        for (let x = 0; x <= W; x += 6) {
+          const y = w.y * H + Math.sin(x / w.l * 2 * Math.PI + t * w.v * 6 + w.p) * w.a + Math.sin(x / (w.l * 2.3) * 2 * Math.PI - t * w.v * 3) * w.a * .35;
+          x === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
+        }
+        g.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${w.al})`;
+        g.lineWidth = 2; g.shadowColor = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},.6)`; g.shadowBlur = 14; g.stroke();
+      }
+    }
+    function loop(t) { if (!document.hidden) draw(t); requestAnimationFrame(loop); }
+    size(); addEventListener("resize", () => { size(); if (still) draw(0); });
+    if (still) draw(0); else requestAnimationFrame(loop);
   })();
 
   // ======================= El tiempo sobrevive a las recargas =======================
