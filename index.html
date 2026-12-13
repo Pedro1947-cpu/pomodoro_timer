@@ -215,7 +215,7 @@
   <div class="quote">«¿De veras vale la pena la comodidad de la dejadez?»</div>
 </main>
 
-<div class="ver" id="ver">v20 · 13 dic 22:50</div>
+<div class="ver" id="ver">v22 · 13 dic 23:05</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -386,20 +386,35 @@
       if (m && m.length >= 3) rgb = [+m[0], +m[1], +m[2]];
       else { const h = getComputedStyle(document.body).getPropertyValue("--accent").trim(); if (/^#[0-9a-f]{6}$/i.test(h)) rgb = [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16)); }
     }
-    // cada onda: altura (fracción de la pantalla), amplitud, longitud de onda, velocidad, fase
+    // Cada onda es una suma de senos con amplitud 1/k (a más frecuencia, menos fuerza): el mismo
+    // reparto de energía que el ruido marrón, así que sube y baja en lentos vaivenes con un temblor fino.
+    const K = 14;
+    function rnd(seed) { let x = seed; return () => (x = (x * 16807) % 2147483647) / 2147483647; }
     const WAVES = [
-      { y: .70, a: 46, l: 520, v: .00032, p: 0,   al: .55 },
-      { y: .76, a: 38, l: 380, v: -.00045, p: 1.7, al: .42 },
-      { y: .82, a: 30, l: 290, v: .00058, p: 3.1, al: .32 },
-      { y: .88, a: 22, l: 220, v: -.00071, p: 4.6, al: .24 },
+      { y: .70, a: 70, l: 900, al: .55, seed: 11 },
+      { y: .76, a: 58, l: 760, al: .42, seed: 23 },
+      { y: .82, a: 46, l: 640, al: .32, seed: 37 },
+      { y: .88, a: 34, l: 520, al: .24, seed: 59 },
     ];
+    for (const w of WAVES) {
+      const r = rnd(w.seed); w.ph = []; w.sp = []; let norm = 0;
+      for (let k = 1; k <= K; k++) { w.ph.push(r() * 6.283); w.sp.push((r() * .6 + .4) * (r() < .5 ? -1 : 1) * (.00025 + .00012 * k)); norm += 1 / k; }
+      w.norm = norm;
+    }
+    let speed = .1, last = 0, clock = 0;
     function draw(t) {
+      const dt = last ? Math.min(t - last, 50) : 16; last = t;
+      const running = $("stage").classList.contains("running");
+      speed += ((running ? .3 : .1) - speed) * Math.min(1, dt / 900);   // se aviva al empezar y se calma al pausar
+      clock += dt * speed;
       g.clearRect(0, 0, W, H);
       if (tick++ % 20 === 0) readColor();
       for (const w of WAVES) {
         g.beginPath();
         for (let x = 0; x <= W; x += 6) {
-          const y = w.y * H + Math.sin(x / w.l * 2 * Math.PI + t * w.v * 6 + w.p) * w.a + Math.sin(x / (w.l * 2.3) * 2 * Math.PI - t * w.v * 3) * w.a * .35;
+          let v = 0;
+          for (let k = 1; k <= K; k++) v += Math.sin(x / w.l * 2 * Math.PI * k * .5 + w.ph[k - 1] + clock * w.sp[k - 1] * 6) / k;
+          const y = w.y * H + (v / w.norm) * w.a * 1.6;
           x === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
         }
         g.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${w.al})`;
