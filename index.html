@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pomodoro Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Lora:ital,wght@1,400;1,500&display=swap" rel="stylesheet">
+<style>
+  @property --accent { syntax: "<color>"; inherits: true; initial-value: #a78bfa; }
+  @property --ring-a { syntax: "<color>"; inherits: true; initial-value: #e4dcff; }
+  :root {
+    --accent: #a78bfa;
+    --accent-2: #c4b5fd;
+    --ring-a: #e4dcff;
+    --muted: rgba(255,255,255,.58);
+    --glass: rgba(14, 14, 20, .62);
+    --glass-border: rgba(255,255,255,.09);
+    --shade: .45;
+    --sans: "Space Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; color: #fff; font-family: var(--sans); background: #0f0d17; overflow: hidden; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Fondo (cámbialo aquí) */
+  .bg { position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse at 30% 20%, #5b4b7a 0%, transparent 55%),
+      radial-gradient(ellipse at 80% 80%, #2c3e63 0%, transparent 55%),
+      linear-gradient(160deg, #241f33, #13111c); }
+  .bg2 { position: fixed; inset: 0; opacity: 0; transition: opacity .9s ease;
+    background:
+      radial-gradient(ellipse at 30% 20%, #1f5a4a 0%, transparent 55%),
+      radial-gradient(ellipse at 80% 80%, #17405a 0%, transparent 55%),
+      linear-gradient(160deg, #10241f, #0a1417); }
+  body.rest .bg2 { opacity: 1; }
+  body { transition: --accent .6s ease, --ring-a .6s ease; }
+  body.rest { --accent: #4ade80; --accent-2: #86efac; --ring-a: #d3fbe0; }
+  .shade { position: fixed; inset: 0; background:
+      radial-gradient(ellipse at 50% 45%, rgba(0,0,0,calc(var(--shade) * .5)) 0%, rgba(0,0,0,var(--shade)) 70%, rgba(0,0,0,calc(var(--shade) + .25)) 100%); }
+
+  .brand { position: fixed; top: 24px; left: 32px; font-weight: 700; font-size: 1.12rem; z-index: 5; }
+
+  /* Barra lateral: solo la racha */
+  .side {
+    position: fixed; left: 24px; top: 50%; transform: translateY(-50%); z-index: 5;
+    border-radius: 34px; padding: 12px 8px;
+    /* Cristal líquido: translúcido, muy difuminado, borde de luz y brillo interior */
+    background: linear-gradient(180deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,.04) 45%, rgba(255,255,255,.08) 100%);
+    border: 1px solid rgba(255,255,255,.16);
+    backdrop-filter: blur(26px) saturate(180%); -webkit-backdrop-filter: blur(26px) saturate(180%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.06), inset 0 0 18px rgba(255,255,255,.05), 0 10px 30px rgba(0,0,0,.35);
+  }
+  .side button { background: none; border: 0; width: 46px; height: 56px; border-radius: 12px; display: grid; place-items: center; color: #ff9f43; position: relative; }
+  .side button:hover { background: rgba(255,255,255,.12); }
+  .side .n { position: absolute; bottom: 6px; font-size: .7rem; color: rgba(255,255,255,.8); }
+
+  .stage { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 90px 16px 120px; }
+
+  /* Pestañas */
+  .tabs { position: relative; display: flex; gap: 6px; margin-bottom: 36px; }
+  .tab { background: none; border: 0; padding: 8px 18px; color: rgba(255,255,255,.5); font-size: .98rem; border-bottom: 2px solid transparent; }
+  .tab small { margin-left: 6px; font-size: .72rem; opacity: .7; font-family: ui-monospace, "JetBrains Mono", monospace; }
+  .tab { transition: color .3s ease; }
+  .tab[aria-selected="true"] { color: #fff; }
+  .ink { position: absolute; bottom: 0; height: 2px; border-radius: 2px; background: var(--accent); left: 0; width: 0; transition: transform .45s cubic-bezier(.4,0,.2,1), width .45s cubic-bezier(.4,0,.2,1), background .6s ease; }
+  .tab small { transition: color .5s; } .tab[aria-selected="true"] small { color: var(--accent); opacity: 1; }
+  .phase .dot, .btn-main { transition: background .6s ease; }
+  .tab:hover { color: #fff; }
+
+  /* Reloj */
+  .clock { position: relative; }
+  .time { display: flex; flex-direction: column; align-items: center; gap: 22px; }
+  .pl { position: relative; height: 4px; width: min(80vw, 340px); border-radius: 4px; background: rgba(255,255,255,.12); margin: 6px 0; }
+  .pl i { position: absolute; left: 0; top: 0; height: 100%; width: 0; border-radius: 4px; background: var(--accent); transition: width .35s linear; }
+  .pl b { position: absolute; left: 0; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 35%, transparent), 0 0 16px var(--accent); transition: left .35s linear; }
+  .time-big { font-size: clamp(3.4rem, 18vw, 6rem); font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .time-big .colon { opacity: .45; }
+  .running .time-big .colon { animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: .12; } }
+  .phase { display: inline-flex; align-items: center; gap: 8px; font-size: .86rem; color: rgba(255,255,255,.78);
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); border-radius: 999px; padding: 6px 14px; }
+  .phase .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+
+  /* Frase fija: solo aparece cuando el temporizador está en pausa (cambia el texto en el HTML, dentro de <div class="quote">) */
+  .quote { opacity: 0; transition: opacity .6s; margin-top: 42px; max-width: 420px; text-align: center; font-family: "Lora", Georgia, "Times New Roman", serif;
+    font-style: italic; font-size: 1.28rem; line-height: 1.5; text-shadow: 0 2px 14px rgba(0,0,0,.6); }
+
+  .paused .quote { opacity: 1; }
+
+  /* Barra inferior */
+  .dock {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 5;
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    background: var(--glass); border: 1px solid var(--glass-border); border-radius: 22px; backdrop-filter: blur(10px);
+  }
+  /* Icono de racha: aparece al acercar el ratón al centro de abajo (como el Dock de Apple) */
+  .flame-dock { position: fixed; bottom: 22px; left: 50%; z-index: 6; transform: translate(-50%, 24px) scale(.8); opacity: 0; pointer-events: none;
+    transition: opacity .25s ease, transform .3s cubic-bezier(.2,.8,.2,1);
+    transform-origin: 50% 100%;
+    background: rgba(16,16,22,.9); border: 1px solid rgba(255,255,255,.09); border-radius: 22px; padding: 6px; backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  .flame-dock.show { opacity: 1; transform: translate(-50%, 0) scale(1); pointer-events: auto; }
+  .flame-dock button { background: none; border: 0; width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; color: #ff9f43; position: relative; transition: background .2s; }
+  .flame-dock.show:hover { transform: translate(-50%, -4px) scale(1.14); }   /* crece el recuadro entero, no solo el icono */
+  .flame-dock button:hover { background: rgba(255,255,255,.08); }
+  .flame-dock .n { position: absolute; bottom: 5px; font-size: .68rem; color: rgba(255,255,255,.8); }
+  .flame-dock.open button { background: rgba(255,255,255,.1); }
+  .start { background: rgba(255,255,255,.08); border-radius: 14px; padding: 14px 0; width: 190px; text-align: center; font-weight: 500; font-size: .98rem; color: rgba(255,255,255,.85); user-select: none; }
+  .mini { background: none; border: 0; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: rgba(255,255,255,.8); }
+  .mini:hover { background: rgba(255,255,255,.1); }
+  .hidden { display: none !important; }
+
+  dialog { background: rgba(16,15,24,.96); color: #fff; border: 1px solid var(--glass-border); border-radius: 20px; padding: 22px; width: min(92vw, 400px); }
+  dialog::backdrop { background: rgba(0,0,0,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  /* Animación: el panel aparece con fundido + ligero ascenso, y el fondo se difumina y oscurece */
+  dialog[open] { animation: dlgIn .32s cubic-bezier(.2,.8,.2,1); }
+  dialog[open]::backdrop { animation: bdIn .32s ease-out; }
+  dialog.closing { animation: dlgOut .22s ease-in forwards; }
+  dialog.closing::backdrop { animation: bdOut .22s ease-in forwards; }
+  @keyframes dlgIn { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+  @keyframes dlgOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(8px) scale(.98); } }
+  @keyframes bdIn { from { opacity: 0; backdrop-filter: blur(0); } to { opacity: 1; backdrop-filter: blur(8px); } }
+  @keyframes bdOut { from { opacity: 1; } to { opacity: 0; } }
+  /* Panel lateral (no modal): aparece junto a la llama sin tapar el temporizador */
+  dialog.stats-dlg[open] { animation: sideIn .32s cubic-bezier(.2,.8,.2,1); }
+  dialog.stats-dlg.closing { animation: sideOut .22s ease-in forwards; }
+  @keyframes sideIn { from { opacity: 0; transform: translateY(24px) scale(.6); } to { opacity: 1; transform: none; } }
+  @keyframes sideOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(24px) scale(.6); } }
+  /* Globo al pasar por la llama */
+  .side button .tip { position: absolute; left: calc(100% + 14px); top: 50%; transform: translate(-6px,-50%); white-space: nowrap; font-size: .78rem; color: #fff; background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.06)); backdrop-filter: blur(22px) saturate(180%); -webkit-backdrop-filter: blur(22px) saturate(180%); border: 1px solid rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 8px 24px rgba(0,0,0,.3); padding: 7px 12px; border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; }
+  .side button:hover .tip, .side button:focus-visible .tip { opacity: 1; transform: translate(0,-50%); }
+  .side button.active { background: rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
+  @media (prefers-reduced-motion: reduce) { dialog[open], dialog[open]::backdrop, dialog.closing, dialog.closing::backdrop { animation-duration: .01s; } }
+  dialog h2 { margin: 0 0 14px; font-size: 1.08rem; }
+
+  /* Estadísticas (compacto: ~1/3 del ancho de pantalla, centrado) */
+  dialog.stats-dlg { position: fixed; margin: 0; left: 50%; top: auto; bottom: 104px; translate: -50% 0; transform-origin: 50% 100%; max-height: calc(100vh - 130px); width: min(94vw, clamp(340px, 28vw, 430px)); max-height: 94vh; overflow: auto; padding: 20px; border-radius: 30px; background: rgba(16,16,22,.9); border: 1px solid rgba(255,255,255,.09); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 14px 40px rgba(0,0,0,.35); --rose: var(--accent); --rose-soft: color-mix(in srgb, var(--accent) 20%, transparent); }
+  .stats-dlg h2 { font-size: 1.25rem; margin: 0 0 14px; font-weight: 700; }
+  .x-close:focus { outline: none; }
+  .x-close { position: absolute; top: 12px; right: 14px; background: none; border: 0; color: var(--muted); font-size: .95rem; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr 1.3fr 1fr; gap: 4px; background: rgba(255,255,255,.07); border-radius: 14px; padding: 4px; }
+  .seg > button, .seg .sel-wrap { border: 0; background: none; border-radius: 10px; padding: 9px 2px; color: rgba(255,255,255,.62); font-size: .8rem; font-weight: 500; text-align: center; position: relative; }
+  .seg > button.on, .seg .sel-wrap.on { background: var(--rose); color: #14101f; }
+  .sel-wrap { padding: 0 !important; }
+  .sel-wrap select { appearance: none; -webkit-appearance: none; width: 100%; height: 100%; min-height: 34px; background: transparent; border: 0; color: inherit; font: inherit; text-align: center; text-align-last: center; padding: 0 18px 0 4px; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 7px center; }
+  .sel-wrap select option { background: #1b1b21; color: #fff; }
+  .big { margin: 16px 0 12px; display: flex; align-items: baseline; gap: 8px; }
+  .big b { font-size: 1.8rem; font-weight: 700; }
+  .big span { color: var(--muted); font-size: .85rem; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px 4px; }
+  .cal .dow { text-align: center; color: var(--muted); font-size: .72rem; padding: 2px 0 6px; }
+  .cal .day { min-height: 50px; padding: 5px 6px; border-radius: 10px; color: rgba(255,255,255,.28); }
+  .cal .day .d { font-size: .7rem; }
+  .cal .day .m { font-size: .82rem; margin-top: 6px; }
+  .cal .day.sel { color: rgba(255,255,255,.72); }
+  .cal .day.future .m { visibility: hidden; }
+  .cal .day.card { background: rgba(255,255,255,.06); color: #fff; }
+  .cal .day.card .m { font-size: .95rem; font-weight: 500; margin-top: 3px; }
+  .cal .day.card .bar { height: 3px; border-radius: 3px; background: rgba(255,255,255,.1); margin-top: 5px; overflow: hidden; }
+  .cal .day.card .bar i { display: block; height: 100%; background: var(--rose); }
+  .cal .day.today { background: var(--rose-soft); }
+  .cal .day.today .d { color: #f6c453; font-weight: 500; }
+  .sep { border: 0; border-top: 1px solid rgba(255,255,255,.1); margin: 14px 0; }
+  .streaks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .streaks .k { color: var(--muted); font-size: .8rem; margin-bottom: 5px; }
+  .streaks .v { font-size: 1.2rem; display: flex; align-items: center; gap: 6px; }
+  .streaks .v b { font-weight: 700; }
+  svg.fl { color: #ff9f43; width: 19px; height: 19px; }
+  .foot { color: var(--muted); font-size: .75rem; margin: 12px 0 0; }
+
+  .dlg-actions { display: flex; justify-content: flex-end; margin-top: 18px; }
+  .btn-main { background: var(--accent); border: 0; border-radius: 12px; padding: 10px 20px; font-weight: 700; color: #fff; }
+
+  @media (max-width: 760px) {
+    .side { left: 8px; padding: 6px 4px; }
+    .brand { left: 20px; }
+    .start { width: 120px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg"></div>
+<div class="bg2"></div>
+<div class="shade"></div>
+
+
+
+<main class="stage" id="stage">
+  <div class="tabs" role="tablist" id="tabs"></div>
+
+  <div class="clock">
+    <div class="time">
+      <div class="time-big"><span id="tm">50</span><span class="colon">:</span><span id="ts">00</span></div>
+      <div class="pl" aria-hidden="true"><i id="bar"></i><b id="dot"></b></div>
+      <div class="phase"><span class="dot"></span><span id="phaseLabel">Sesión de Concentración</span></div>
+    </div>
+  </div>
+
+  <div class="quote">«¿De veras vale la pena la comodidad de la dejadez?»</div>
+</main>
+
+<div class="start hidden" id="startBtn"></div>
+
+<div class="flame-dock" id="flameDock">
+  <button id="btnStreak" aria-label="Racha de concentración" title="Racha de concentración">
+    <svg class="i" viewBox="0 0 24 24" style="margin-top:-10px"><path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/></svg>
+    <span class="n" id="streakN">0</span>
+  </button>
+</div>
+
+<dialog id="streakDlg" class="stats-dlg">
+  <button class="x-close" id="closeStreak" aria-label="Cerrar">✕</button>
+  <h2>Estadísticas</h2>
+
+  <div class="seg" id="seg">
+    <button data-r="today" class="on">Hoy</button>
+    <button data-r="7">7 días</button>
+    <div class="sel-wrap" data-r="month">
+      <select id="monthSel" aria-label="Mes"></select>
+    </div>
+    <button data-r="30">30 días</button>
+  </div>
+
+  <div class="big"><b id="bigNum">0 min</b><span id="bigLbl">hoy</span></div>
+
+  <div class="cal" id="cal"></div>
+
+  <hr class="sep">
+  <div class="streaks">
+    <div><div class="k">Racha actual</div><div class="v"><svg class="i fl" viewBox="0 0 24 24"><path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/></svg><b id="stStreak">0</b> días</div></div>
+    <div><div class="k">Mejor racha</div><div class="v"><b id="stBest">0</b> días</div></div>
+  </div>
+  <p class="foot">Una sesión de concentración (<span id="footMin">50</span> min) mantiene viva tu racha.</p>
+</dialog>
+
+<script>
+(() => {
+  "use strict";
+
+  // ======================= Configuración fija =======================
+  const MINUTES = { focus: 50, rest: 10 };      // <- cambia aquí las duraciones
+  const MODES = {
+    focus: { phase: "Sesión de Concentración", tab: "Concentración" },
+    rest:  { phase: "Descanso",                tab: "Descanso" },
+  };
+  const KEY = "miPomodoro.v3";
+
+  // ======================= Datos guardados (solo la racha) =======================
+  let S = load();
+  function load() {
+    try { return { log: {}, bestStreak: 0, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; }
+    catch { return { log: {}, bestStreak: 0 }; }
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+
+  const $ = (id) => document.getElementById(id);
+  const pad = (n) => String(n).padStart(2, "0");
+  const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const today = () => ({ focus: 0, rest: 0, ...(S.log[dayKey()] || {}) });
+  function bump(kind) { const t = today(); t[kind] += 1; S.log[dayKey()] = t; }
+  function streak() {
+    let n = 0; const d = new Date();
+    if (!(S.log[dayKey(d)] || {}).focus) d.setDate(d.getDate() - 1);
+    while ((S.log[dayKey(d)] || {}).focus) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+
+  // ======================= Temporizador =======================
+  let mode = "focus", total, remaining, endAt = null, ticker = null, asked = false;
+
+  // ======================= Ruido marrón (generado aquí, sin descargas) =======================
+  const noise = (() => {
+    let ctx = null, gain = null, src = null;
+    const FILE_VOL = 0.6;                               // <- volumen del mp3 (0 a 1)
+    const VOL = 0.35;                                   // <- volumen del ruido (0 a 1)
+    function build() {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const len = ctx.sampleRate * 12, buf = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) {
+        const d = buf.getChannelData(c); let last = 0;
+        for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+        const f = Math.floor(ctx.sampleRate * 0.5);       // empalme suave para que el bucle no se note
+        for (let i = 0; i < f; i++) { const t = i / f; d[i] = d[i] * t + d[len - f + i] * (1 - t); }
+        // el final se recorta para enlazar con el inicio
+      }
+      src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.loopEnd = (len - ctx.sampleRate * 0.5) / ctx.sampleRate;
+      gain = ctx.createGain(); gain.gain.value = 0;
+      src.connect(gain); gain.connect(ctx.destination); src.start();
+    }
+    // Si en audio/ruido_marron.mp3, suena ese en bucle; si no, el ruido generado
+    const FILE = "audio/ruido_marron.mp3";
+    let el = null, fileOk = null, fade = null;
+    function ensureEl() {
+      if (el) return;
+      el = new Audio(FILE); el.loop = true; el.volume = 0; el.preload = "auto";
+      el.addEventListener("error", () => { fileOk = false; });
+      el.addEventListener("canplay", () => { fileOk = true; });
+    }
+    function ramp(to, ms) {
+      clearInterval(fade);
+      const from = el.volume, t0 = performance.now();
+      fade = setInterval(() => {
+        const k = Math.min(1, (performance.now() - t0) / ms);
+        el.volume = from + (to - from) * k;
+        if (k >= 1) { clearInterval(fade); if (to === 0) el.pause(); }
+      }, 30);
+    }
+    function onGenerated() { try { if (!ctx) build(); if (ctx.state === "suspended") ctx.resume(); gain.gain.cancelScheduledValues(ctx.currentTime); gain.gain.setTargetAtTime(VOL, ctx.currentTime, 0.4); } catch {} }
+    function offGenerated() { try { if (ctx && gain) { gain.gain.cancelScheduledValues(ctx.currentTime); gain.gain.setTargetAtTime(0, ctx.currentTime, 0.15); } } catch {} }
+    return {
+      on() {
+        ensureEl();
+        if (fileOk === false) return onGenerated();
+        el.play().then(() => { fileOk = true; ramp(FILE_VOL, 800); }).catch(() => { fileOk = false; onGenerated(); });
+      },
+      off() { if (el && !el.paused) ramp(0, 300); offGenerated(); },
+    };
+  })();
+
+  function setMode(m) { stop(); mode = m; total = MINUTES[m] * 60; remaining = total; render(); }
+  function start() {
+    if (ticker) return;
+    if (!asked && "Notification" in window && Notification.permission === "default") {
+      asked = true; try { Notification.requestPermission(); } catch {}
+    }
+    endAt = Date.now() + remaining * 1000;
+    ticker = setInterval(tick, 250);
+    if (mode === "focus") noise.on();
+    render();
+  }
+  function stop() { if (ticker) clearInterval(ticker); ticker = null; endAt = null; noise.off(); render(); }
+  function tick() {
+    remaining = Math.max(0, Math.round((endAt - Date.now()) / 1000));
+    render();
+    if (remaining <= 0) finish();
+  }
+  function finish() {
+    stop();
+    const wasFocus = mode === "focus";
+    bump(mode);
+    if (wasFocus) S.bestStreak = Math.max(S.bestStreak, streak());
+    save();
+    notify(wasFocus ? "¡Pomodoro completado!" : "Descanso terminado", wasFocus ? "Toca descansar." : "Vuelve a concentrarte.");
+    beep();
+    setMode(wasFocus ? "rest" : "focus");
+    renderTabs(); renderStreak();
+  }
+
+  // ======================= Render =======================
+  function render() {
+    const m = Math.floor(remaining / 60), s = remaining % 60;
+    $("tm").textContent = pad(m); $("ts").textContent = pad(s);
+    $("phaseLabel").textContent = MODES[mode].phase;
+    { const f = (100 * (1 - remaining / total)) + "%"; $("bar").style.width = f; $("dot").style.left = f; }
+    document.title = `${pad(m)}:${pad(s)} · ${MODES[mode].tab}`;
+    $("stage").classList.toggle("running", !!ticker);
+    const touched = ticker || remaining < total;
+    $("stage").classList.toggle("paused", !ticker && remaining < total);   // la frase solo se ve en pausa
+    document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", b.dataset.mode === mode ? "true" : "false"));
+    document.body.classList.toggle("rest", mode === "rest");
+    moveInk();
+  }
+  function moveInk() {
+    const sel = document.querySelector('.tab[aria-selected="true"]'), ink = $("ink");
+    if (!sel || !ink) return;
+    ink.style.width = sel.offsetWidth + "px";
+    ink.style.transform = "translateX(" + sel.offsetLeft + "px)";
+  }
+  window.addEventListener("resize", moveInk);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveInk);
+  function renderTabs() {
+    const box = $("tabs"); box.innerHTML = '<span class="ink" id="ink"></span>';
+    const t = today();
+    for (const k of Object.keys(MODES)) {
+      const b = document.createElement("button");
+      b.className = "tab"; b.role = "tab"; b.dataset.mode = k;
+      b.textContent = MODES[k].tab;
+      const c = document.createElement("small"); c.textContent = t[k]; b.appendChild(c);
+      b.onclick = () => setMode(k);
+      box.appendChild(b);
+    }
+    render();
+  }
+  function renderStreak() { if ($("footMin")) $("footMin").textContent = MINUTES.focus; $("streakN").textContent = streak(); }
+
+  // ======================= Sonido y aviso =======================
+  function beep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.25, 0.5].forEach((t, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = "sine"; o.frequency.value = i === 2 ? 1046 : 784;
+        g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
+        g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.22);
+        o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.25);
+      });
+    } catch {}
+  }
+  function notify(title, body) {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    try { new Notification(title, { body }); } catch {}
+  }
+
+  // ======================= Controles =======================
+  $("startBtn").onclick = () => { if (ticker) { tick(); stop(); } else start(); };
+  // ======================= Estadísticas =======================
+  const DOW = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+  const MON = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const midnight = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const mondayOf = (d) => addDays(midnight(d), -((d.getDay() + 6) % 7));
+  const minsOf = (d) => ((S.log[dayKey(d)] || {}).focus || 0) * MINUTES.focus;
+  const fmt = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
+  function bestStreak() {
+    const days = Object.keys(S.log).filter((k) => S.log[k].focus).sort();
+    let best = 0, run = 0, prev = null;
+    for (const k of days) {
+      const [y, m, d] = k.split("-").map(Number); const cur = new Date(y, m - 1, d);
+      run = prev && Math.round((cur - prev) / 864e5) === 1 ? run + 1 : 1;
+      best = Math.max(best, run); prev = cur;
+    }
+    return Math.max(best, streak());
+  }
+
+  let statRange = "today", statMonth = 0;     // statMonth: 0 = este mes, 1 = el anterior...
+  function monthDate(off) { const t = midnight(); return new Date(t.getFullYear(), t.getMonth() - off, 1); }
+
+  function buildMonthSelect() {
+    const sel = $("monthSel"); sel.innerHTML = "";
+    for (let i = 0; i < 12; i++) {
+      const o = document.createElement("option"); o.value = i;
+      o.textContent = `Mes (${MON[monthDate(i).getMonth()]})`; sel.appendChild(o);
+    }
+  }
+
+  function renderStats() {
+    const t = midnight();
+    // segmento activo
+    document.querySelectorAll("#seg [data-r]").forEach((el) => el.classList.toggle("on", el.dataset.r === statRange));
+    $("monthSel").value = statMonth;
+
+    // rango seleccionado [from, to]
+    let from, to = t, label;
+    if (statRange === "today") { from = t; label = "hoy"; }
+    else if (statRange === "7") { from = addDays(t, -6); label = "últimos 7 días"; }
+    else if (statRange === "30") { from = addDays(t, -29); label = "últimos 30 días"; }
+    else {
+      const m = monthDate(statMonth);
+      from = m; to = new Date(m.getFullYear(), m.getMonth() + 1, 0); label = `en ${MONTHS[m.getMonth()]}`;
+    }
+    let sum = 0; for (let d = from; d <= to && d <= t; d = addDays(d, 1)) sum += minsOf(d);
+    $("bigNum").textContent = fmt(sum); $("bigLbl").textContent = label;
+
+    // cuadrícula del calendario
+    let gridStart, gridEnd;
+    if (statRange === "month") { gridStart = mondayOf(from); gridEnd = addDays(mondayOf(to), 6); }
+    else { gridStart = addDays(mondayOf(t), -28); gridEnd = t; }
+    const cal = $("cal"); cal.innerHTML = "";
+    for (const n of DOW) { const e = document.createElement("div"); e.className = "dow"; e.textContent = n; cal.appendChild(e); }
+    const yesterday = addDays(t, -1);
+    for (let d = gridStart; d <= gridEnd; d = addDays(d, 1)) {
+      const cell = document.createElement("div"); cell.className = "day";
+      const inSel = d >= from && d <= to && d <= t;
+      const isToday = d.getTime() === t.getTime();
+      const isCard = statRange !== "month" ? (isToday || d.getTime() === yesterday.getTime()) : (isToday || d.getTime() === yesterday.getTime()) && d >= from && d <= to;
+      if (inSel) cell.classList.add("sel");
+      if (d > t) cell.classList.add("future");
+      if (isCard) cell.classList.add("card");
+      if (isToday) cell.classList.add("today");
+      const dd = document.createElement("div"); dd.className = "d";
+      dd.textContent = isToday ? "Hoy" : (d.getDate() === 1 || d.getTime() === gridStart.getTime() ? `${d.getDate()} ${MON[d.getMonth()]}` : d.getDate());
+      const mm = document.createElement("div"); mm.className = "m";
+      const v = minsOf(d); mm.textContent = v > 0 ? `${v}m` : (isCard ? "0m" : "–");
+      cell.append(dd, mm);
+      if (isCard) { const bar = document.createElement("div"); bar.className = "bar"; const i = document.createElement("i"); i.style.width = Math.min(100, (v / 60) * 100) + "%"; bar.appendChild(i); cell.appendChild(bar); }
+      cal.appendChild(cell);
+    }
+    $("stStreak").textContent = streak(); $("stBest").textContent = bestStreak();
+  }
+
+  buildMonthSelect();
+  document.querySelectorAll("#seg > button").forEach((b) => (b.onclick = () => { statRange = b.dataset.r; renderStats(); }));
+  $("monthSel").onchange = (e) => { statRange = "month"; statMonth = parseInt(e.target.value, 10); renderStats(); };
+  $("monthSel").onclick = () => { if (statRange !== "month") { statRange = "month"; renderStats(); } };
+  function closeDlg(d) {
+    if (!d.open || d.classList.contains("closing")) return;
+    d.classList.add("closing");
+    d.addEventListener("animationend", function f(ev) {
+      if (ev.target !== d) return;
+      d.removeEventListener("animationend", f);
+      d.classList.remove("closing"); d.close(); $("flameDock").classList.remove("open");
+    });
+  }
+  // Icono abajo al centro: aparece al acercar el ratón; al pulsarlo se abre/cierra el panel
+  const dlg = $("streakDlg"), fd = $("flameDock");
+  document.addEventListener("mousemove", (e) => {
+    const near = e.clientY > innerHeight - 120 && Math.abs(e.clientX - innerWidth / 2) < 160;
+    fd.classList.toggle("show", near || dlg.open);
+  });
+  document.documentElement.addEventListener("mouseleave", () => { if (!dlg.open) fd.classList.remove("show"); });
+  $("btnStreak").onclick = () => {
+    if (dlg.open) { closeDlg(dlg); return; }
+    renderStats(); dlg.show(); fd.classList.add("open"); if (document.activeElement) document.activeElement.blur();
+  };
+  $("closeStreak").onclick = () => closeDlg($("streakDlg"));
+  $("streakDlg").addEventListener("cancel", (e) => { e.preventDefault(); closeDlg($("streakDlg")); });
+  document.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && !e.repeat && !document.querySelector("dialog[open]:not(.stats-dlg)")) {
+      e.preventDefault();                       // evita que la barra espaciadora pulse el botón enfocado
+      if (document.activeElement) document.activeElement.blur();
+      $("startBtn").click();
+    }
+  });
+
+  // ======================= Arranque =======================
+  setMode("focus"); renderTabs(); renderStreak();
+})();
+</script>
+</body>
+</html>
