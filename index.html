@@ -118,6 +118,12 @@
   .start { background: rgba(255,255,255,.08); border-radius: 14px; padding: 14px 0; width: 190px; text-align: center; font-weight: 500; font-size: .98rem; color: rgba(255,255,255,.85); user-select: none; }
   .mini { background: none; border: 0; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: rgba(255,255,255,.8); }
   .mini:hover { background: rgba(255,255,255,.1); }
+  /* Cuatro barritas partidas: concentraciones del día hacia el descanso largo */
+  .cycle { position: fixed; top: 26px; left: 50%; transform: translateX(-50%); z-index: 4; display: flex; gap: 10px; pointer-events: none; }
+  .cycle i { display: block; width: 46px; height: 6px; border-radius: 6px; background: rgba(255,255,255,.12); transition: background .5s ease, box-shadow .5s ease; }
+  .cycle i.on { background: var(--accent); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 65%, transparent); }
+  .cycle i.now { animation: pulseBar 1.6s ease-in-out infinite; }
+  @keyframes pulseBar { 0%,100% { background: rgba(255,255,255,.12); } 50% { background: color-mix(in srgb, var(--accent) 55%, transparent); } }
   .ver { position: fixed; right: 12px; bottom: 8px; z-index: 4; font-size: .68rem; color: rgba(255,255,255,.38); font-variant-numeric: tabular-nums; pointer-events: none; user-select: none; }
   .hidden { display: none !important; }
 
@@ -215,7 +221,8 @@
   <div class="quote">«¿De veras vale la pena la comodidad de la dejadez?»</div>
 </main>
 
-<div class="ver" id="ver">v22 · 13 dic 23:05</div>
+<div class="cycle" id="cycle" aria-label="Concentraciones del día hacia el descanso largo"><i></i><i></i><i></i><i></i></div>
+<div class="ver" id="ver">v23 · 13 dic 23:15</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -256,6 +263,7 @@
 
   // ======================= Configuración fija =======================
   const MINUTES = { focus: 50, rest: 10 };      // <- cambia aquí las duraciones
+  const CYCLE = 4, LONG_REST = 30;               // <- cada 4 concentraciones, descanso largo de 30 min
   const MODES = {
     focus: { phase: "Sesión de Concentración", tab: "Concentración" },
     rest:  { phase: "Descanso",                tab: "Descanso" },
@@ -274,6 +282,10 @@
   const pad = (n) => String(n).padStart(2, "0");
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const today = () => ({ focus: 0, rest: 0, ...(S.log[dayKey()] || {}) });
+  // Ciclo del día: barritas completadas hacia el descanso largo. Se reinicia solo al cambiar de día.
+  const cycleN = () => (S.cycle && S.cycle.day === dayKey() ? S.cycle.n : 0);
+  const restMinutes = () => (cycleN() >= CYCLE ? LONG_REST : MINUTES.rest);
+  const minutesFor = (m) => (m === "focus" ? MINUTES.focus : restMinutes());
   function bump(kind) { const t = today(); t[kind] += 1; S.log[dayKey()] = t; }
   function streak() {
     let n = 0; const d = new Date();
@@ -435,7 +447,7 @@
   }
   function loadTimer() { try { return JSON.parse(localStorage.getItem(TKEY) || "null"); } catch { return null; } }
 
-  function setMode(m) { stop(); mode = m; total = MINUTES[m] * 60; remaining = total; render(); }
+  function setMode(m) { stop(); mode = m; total = minutesFor(m) * 60; remaining = total; render(); }
   function start() {
     if (ticker) return;
     if (!asked && "Notification" in window && Notification.permission === "default") {
@@ -455,7 +467,10 @@
   function finish() {
     stop();
     const wasFocus = mode === "focus";
+    const wasLong = !wasFocus && total === LONG_REST * 60 && cycleN() >= CYCLE;
     bump(mode);
+    if (wasFocus) S.cycle = { day: dayKey(), n: Math.min(CYCLE, cycleN() + 1) };
+    else if (wasLong) S.cycle = { day: dayKey(), n: 0 };
     if (wasFocus) S.bestStreak = Math.max(S.bestStreak, streak());
     save();
     notify(wasFocus ? "¡Pomodoro completado!" : "Descanso terminado", wasFocus ? "Toca descansar." : "Vuelve a concentrarte.");
@@ -468,7 +483,12 @@
   function render() {
     const m = Math.floor(remaining / 60), s = remaining % 60;
     $("tm").textContent = pad(m); $("ts").textContent = pad(s);
-    $("phaseLabel").textContent = MODES[mode].phase;
+    $("phaseLabel").textContent = mode === "rest" && total === LONG_REST * 60 ? `Descanso largo · ${LONG_REST} min` : MODES[mode].phase;
+    const n = cycleN();
+    document.querySelectorAll("#cycle i").forEach((el, k) => {
+      el.classList.toggle("on", k < n);
+      el.classList.toggle("now", k === n && mode === "focus" && !!ticker);
+    });
     { const f = (100 * (1 - remaining / total)) + "%"; $("bar").style.width = f; $("dot").style.left = f; }
     document.title = `${pad(m)}:${pad(s)} · ${MODES[mode].tab}`;
     $("stage").classList.toggle("running", !!ticker);
