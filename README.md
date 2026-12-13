@@ -9,3 +9,6 @@ Temporizador de 50 min de concentración y 10 de descanso.
 - Duraciones: línea `MINUTES` al inicio del script.
 
 El audio es de otra persona: este repositorio es privado y solo para uso personal.
+
+## Créditos
+- Descanso: "Journey" — luvis (usada con permiso del autor). El audio vive en `audio/descanso.mp3`.
