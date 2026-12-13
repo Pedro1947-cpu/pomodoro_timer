@@ -317,6 +317,9 @@
     return {
       on() {
         ensureEl();
+        // Safari/Chrome solo dejan sonar si el audio se desbloquea dentro del gesto (la pulsación de Space):
+        // se crea y reanuda el contexto aquí mismo, antes de cualquier espera.
+        try { if (!ctx) build(); if (ctx.state === "suspended") ctx.resume(); } catch {}
         if (fileOk === false) return onGenerated();
         el.play().then(() => { fileOk = true; ramp(FILE_VOL, 800); }).catch(() => { fileOk = false; onGenerated(); });
       },
