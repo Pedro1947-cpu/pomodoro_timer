@@ -207,7 +207,7 @@
   <div class="quote">«¿De veras vale la pena la comodidad de la dejadez?»</div>
 </main>
 
-<div class="ver" id="ver">v17 · 13 dic 22:22</div>
+<div class="ver" id="ver">v18 · 13 dic 22:30</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -282,21 +282,56 @@
     let ctx = null, gain = null, src = null;
     const FILE_VOL = 0.6;                               // <- volumen del mp3 (0 a 1)
     const VOL = 0.35;                                   // <- volumen del ruido (0 a 1)
+    // Ruido marrón estable: se construye en el dominio de la frecuencia (amplitud 1/f, fases al azar)
+    // y se pasa a señal con una FFT inversa. Así el volumen no "sube y baja" y el bucle es exactamente
+    // periódico (sin empalmes).
+    function ifft(re, im) {                              // FFT inversa en sitio, tamaño potencia de 2
+      const n = re.length;
+      for (let i = 1, j = 0; i < n; i++) {
+        let bit = n >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+      }
+      for (let len = 2; len <= n; len <<= 1) {
+        const ang = 2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang), h = len >> 1;
+        for (let i = 0; i < n; i += len) {
+          let cr = 1, ci = 0;
+          for (let k = 0; k < h; k++) {
+            const u = i + k, v = u + h;
+            const xr = re[v] * cr - im[v] * ci, xi = re[v] * ci + im[v] * cr;
+            re[v] = re[u] - xr; im[v] = im[u] - xi; re[u] += xr; im[u] += xi;
+            const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+          }
+        }
+      }
+    }
+    function brownChannel(N, sr) {
+      const re = new Float64Array(N), im = new Float64Array(N);
+      for (let k = 1; k < N / 2; k++) {
+        const f = k * sr / N;
+        const amp = 1 / Math.max(f, 40);                 // -6 dB/octava; por debajo de 40 Hz se aplana (sin vaivenes)
+        const ph = Math.random() * 2 * Math.PI;
+        re[k] = amp * Math.cos(ph); im[k] = amp * Math.sin(ph);
+        re[N - k] = re[k]; im[N - k] = -im[k];           // simetría para que la señal sea real
+      }
+      ifft(re, im);
+      let ss = 0; for (let i = 0; i < N; i++) ss += re[i] * re[i];
+      const g = 0.2 / Math.sqrt(ss / N);                 // volumen medio fijo (RMS 0,2)
+      const out = new Float32Array(N); let pk = 0;
+      for (let i = 0; i < N; i++) { out[i] = re[i] * g; pk = Math.max(pk, Math.abs(out[i])); }
+      if (pk > 0.95) for (let i = 0; i < N; i++) out[i] *= 0.95 / pk;
+      return out;
+    }
     function build() {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const len = ctx.sampleRate * 12, buf = ctx.createBuffer(2, len, ctx.sampleRate);
-      for (let c = 0; c < 2; c++) {
-        const d = buf.getChannelData(c); let last = 0;
-        for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
-        const f = Math.floor(ctx.sampleRate * 0.5);       // empalme suave para que el bucle no se note
-        for (let i = 0; i < f; i++) { const t = i / f; d[i] = d[i] * t + d[len - f + i] * (1 - t); }
-        // el final se recorta para enlazar con el inicio
-      }
-      src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.loopEnd = (len - ctx.sampleRate * 0.5) / ctx.sampleRate;
+      const N = 1 << 19, buf = ctx.createBuffer(2, N, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) buf.copyToChannel(brownChannel(N, ctx.sampleRate), c);
+      src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
       gain = ctx.createGain(); gain.gain.value = 0;
       src.connect(gain); gain.connect(ctx.destination); src.start();
     }
-    // Si en audio/ruido_marron.mp3, suena ese en bucle; si no, el ruido generado
+    // Si hay un audio/ruido_marron.mp3, suena ese en bucle; si no, el ruido generado
     const FILE = "audio/ruido_marron.mp3";
     let el = null, fileOk = null, fade = null;
     function ensureEl() {
