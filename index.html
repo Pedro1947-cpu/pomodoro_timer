@@ -287,7 +287,7 @@
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
 <button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
-<div class="ver" id="ver">v41 · 14 dic 16:45</div>
+<div class="ver" id="ver">v42 · 14 dic 17:10</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -422,9 +422,8 @@
     }
     // El ruido se guarda como WAV en memoria y suena en un <audio> normal: así el móvil lo mantiene en
     // segundo plano y muestra el control multimedia en la notificación.
-    let genEl = null;
     function wavUrl() {
-      const sr = 22050, N = 1 << 18, data = brownChannel(N, sr);   // ~12 s, bucle exacto (sin empalmes)
+      const sr = 22050, N = 1 << 20, data = brownChannel(N, sr);   // ~12 s, bucle exacto (sin empalmes)
       const buf = new ArrayBuffer(44 + N * 2), v = new DataView(buf);
       const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
       w(0, "RIFF"); v.setUint32(4, 36 + N * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
@@ -451,8 +450,29 @@
         if (k >= 1) { clearInterval(fade); if (to === 0) el.pause(); }
       }, 30);
     }
-    function onGenerated() { try { if (!genEl) { genEl = new Audio(wavUrl()); genEl.loop = true; } genEl.volume = VOL; genEl.play().catch(() => {}); } catch {} }
-    function offGenerated() { try { if (genEl) genEl.pause(); } catch {} }
+    // Dos pistas que se solapan 3 s con fundido (potencia constante): el hueco del bucle nativo desaparece.
+    const XF = 3; let gA = null, gB = null, cur = null, gTimer = null, crossing = false;
+    function gStep() {
+      if (!cur || cur.paused) return;
+      const other = cur === gA ? gB : gA, d = cur.duration, rem = d - cur.currentTime;
+      if (!isFinite(d)) return;
+      if (rem <= XF) {
+        if (!crossing) { crossing = true; other.currentTime = 0; other.volume = 0; other.play().catch(() => {}); }
+        const k = Math.min(1, Math.max(0, (XF - rem) / XF));
+        cur.volume = VOL * Math.cos(k * Math.PI / 2); other.volume = VOL * Math.sin(k * Math.PI / 2);
+        if (rem <= 0.08 || cur.ended) { cur.pause(); cur.volume = 0; cur = other; crossing = false; }
+      }
+    }
+    function onGenerated() {
+      try {
+        if (!gA) { const u = wavUrl(); gA = new Audio(u); gB = new Audio(u); gA.preload = gB.preload = "auto"; }
+        if (!cur) cur = gA;
+        cur.volume = VOL; crossing = false;
+        cur.play().catch(() => {});
+        clearInterval(gTimer); gTimer = setInterval(gStep, 100);
+      } catch {}
+    }
+    function offGenerated() { try { clearInterval(gTimer); [gA, gB].forEach((e) => e && e.pause()); crossing = false; } catch {} }
     return {
       on() { if (muted) return; onGenerated(); },
       off() { if (el && !el.paused) ramp(0, 300); offGenerated(); },
