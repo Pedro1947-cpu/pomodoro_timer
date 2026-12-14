@@ -160,7 +160,9 @@
     .cycle { top: calc(18px + env(safe-area-inset-top)); }
     .cycle i { width: 38px; }
     .mute { bottom: calc(26px + env(safe-area-inset-bottom)); }
-    .ver { bottom: calc(6px + env(safe-area-inset-bottom)); }
+    .upd { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%; translate: -50% 0; z-index: 30; display: none; padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,.15); background: rgba(24,22,34,.92); color: #fff; font: inherit; font-size: .8rem; backdrop-filter: blur(12px); }
+  .upd.show { display: block; }
+  .ver { bottom: calc(6px + env(safe-area-inset-bottom)); }
     .credit { bottom: calc(8px + env(safe-area-inset-bottom)); max-width: 62vw; }
   }
   .ver { position: fixed; right: 12px; bottom: 8px; z-index: 4; font-size: .68rem; color: rgba(255,255,255,.38); font-variant-numeric: tabular-nums; pointer-events: none; user-select: none; }
@@ -279,7 +281,8 @@
   <svg class="i on" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
-<div class="ver" id="ver">v39 · 14 dic 16:10</div>
+<button type="button" class="upd" id="updBar">Hay una versión nueva · toca para actualizar</button>
+<div class="ver" id="ver">v40 · 14 dic 16:25</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -534,6 +537,22 @@
   })();
 
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  // Actualización automática: compara la versión publicada con la que está abierta.
+  // Si no hay temporizador en marcha, recarga sola; si lo hay, muestra un aviso para tocar.
+  async function checkUpdate() {
+    if (location.protocol !== "https:") return;
+    try {
+      const t = await (await fetch("index.html?u=" + Date.now(), { cache: "no-store" })).text();
+      const m = t.match(/id="ver">([^<]+)</), cur = $("ver").textContent;
+      if (!m || m[1] === cur) return;
+      if (!ticker) { location.reload(); return; }
+      const b = $("updBar"); if (b) b.classList.add("show");
+    } catch {}
+  }
+  setTimeout(checkUpdate, 2000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
+  setInterval(checkUpdate, 10 * 60 * 1000);
+  $("updBar").onclick = () => location.reload();
 
   // Toque en el reloj = barra espaciadora (empezar / pausar)
   document.querySelector(".clock").addEventListener("click", () => {
