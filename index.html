@@ -287,7 +287,7 @@
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
 <button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
-<div class="ver" id="ver">v47 · 14 dic 19:00</div>
+<div class="ver" id="ver">v48 · 14 dic 19:20</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -452,11 +452,15 @@
       }, 30);
     }
     // Dos pistas que se solapan 3 s con fundido (potencia constante): el hueco del bucle nativo desaparece.
-    const XF = 3; let gA = null, gB = null, cur = null, gTimer = null, crossing = false;
+    const XF = 3; let gA = null, gB = null, cur = null, gTimer = null, crossing = false, want = false;
     function gStep() {
-      if (!cur || cur.paused) return;
+      if (!want || !cur) return;
+      if (cur.paused) { cur.play().catch(() => {}); return; }          // si Android lo pausa (otra app, llamada...), se reanuda solo
       const other = cur === gA ? gB : gA, d = cur.duration, rem = d - cur.currentTime;
       if (!isFinite(d)) return;
+      if (crossing && rem > XF + 1) {                                    // el reloj se retrasó y la pista dio la vuelta sola: se cierra el relevo
+        cur.pause(); cur = other; cur.volume = VOL; crossing = false; return;
+      }
       if (rem <= XF) {
         if (!crossing) { crossing = true; other.currentTime = 0; other.volume = 0; other.play().catch(() => {}); }
         const k = Math.min(1, Math.max(0, (XF - rem) / XF));
@@ -466,14 +470,15 @@
     }
     function onGenerated() {
       try {
-        if (!gA) { const u = wavUrl(); gA = new Audio(u); gB = new Audio(u); gA.preload = gB.preload = "auto"; }
+        want = true;
+        if (!gA) { const u = wavUrl(); gA = new Audio(u); gB = new Audio(u); gA.preload = gB.preload = "auto"; gA.loop = gB.loop = true; }   // loop = red de seguridad: nunca se queda en silencio
         if (!cur) cur = gA;
         cur.volume = VOL; crossing = false;
         cur.play().catch(() => {});
-        clearInterval(gTimer); gTimer = setInterval(gStep, 100);
+        clearInterval(gTimer); gTimer = setInterval(gStep, 250);
       } catch {}
     }
-    function offGenerated() { try { clearInterval(gTimer); [gA, gB].forEach((e) => e && e.pause()); crossing = false; } catch {} }
+    function offGenerated() { try { want = false; clearInterval(gTimer); [gA, gB].forEach((e) => e && e.pause()); crossing = false; } catch {} }
     return {
       on() { if (muted) return; onGenerated(); },
       off() { if (el && !el.paused) ramp(0, 300); offGenerated(); },
