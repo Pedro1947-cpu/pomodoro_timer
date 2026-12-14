@@ -224,6 +224,14 @@
   .streaks .v { font-size: 1.2rem; display: flex; align-items: center; gap: 6px; }
   .streaks .v b { font-weight: 700; }
   svg.fl { color: #ff9f43; width: 19px; height: 19px; }
+  .sync { margin-top: 10px; }
+  .sync > button, .syncbox button { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.09); color: rgba(255,255,255,.75); border-radius: 10px; padding: 6px 10px; font-size: .74rem; }
+  .sync > button:hover, .syncbox button:hover { background: rgba(255,255,255,.12); color: #fff; }
+  .syncbox { display: none; margin-top: 8px; }
+  .syncbox.open { display: block; }
+  .syncbox input { width: 100%; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.1); border-radius: 10px; padding: 8px 10px; color: #fff; font: inherit; font-size: .8rem; user-select: text; -webkit-user-select: text; }
+  .syncbox .row { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .syncbox p { margin: 8px 0 0; font-size: .72rem; color: var(--muted); }
   .foot { color: var(--muted); font-size: .75rem; margin: 12px 0 0; }
 
   .dlg-actions { display: flex; justify-content: flex-end; margin-top: 18px; }
@@ -267,7 +275,7 @@
   <svg class="i on" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
-<div class="ver" id="ver">v35 · 14 dic 13:55</div>
+<div class="ver" id="ver">v36 · 14 dic 14:20</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -300,6 +308,14 @@
     <div><div class="k">Mejor racha</div><div class="v"><b id="stBest">0</b> días</div></div>
   </div>
   <p class="foot">Una sesión de concentración (<span id="footMin">50</span> min) mantiene viva tu racha.</p>
+  <div class="sync">
+    <button type="button" id="syncBtn">Sincronizar con otro dispositivo</button>
+    <div class="syncbox" id="syncBox">
+      <input id="syncCode" placeholder="Código de sincronización" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="row"><button type="button" id="syncGen">Crear código</button><button type="button" id="syncOn">Activar</button><button type="button" id="syncOff">Desactivar</button></div>
+      <p id="syncMsg"></p>
+    </div>
+  </div>
 </dialog>
 
 <script>
@@ -522,6 +538,62 @@
     $("startBtn").click();
   });
 
+  // ======================= Sincronización entre dispositivos (Firebase Firestore, opcional) =======================
+  // Rellena projectId y apiKey (ver README). El "código" que elijas hace de contraseña: quien lo tenga ve la misma racha.
+  const SYNC = { projectId: "", apiKey: "" };
+  const SKEY = "miPomodoro.syncId";
+  const syncOn = () => SYNC.projectId && SYNC.apiKey && localStorage.getItem(SKEY);
+  const syncUrl = () => `https://firestore.googleapis.com/v1/projects/${SYNC.projectId}/databases/(default)/documents/sync/${encodeURIComponent(localStorage.getItem(SKEY))}?key=${SYNC.apiKey}`;
+  function mergeData(remote) {
+    if (!remote || typeof remote !== "object") return false;
+    let changed = false;
+    for (const [d, r] of Object.entries(remote.log || {})) {
+      const l = S.log[d] || { focus: 0, rest: 0 };
+      const m = { focus: Math.max(l.focus || 0, r.focus || 0), rest: Math.max(l.rest || 0, r.rest || 0) };
+      if (m.focus !== l.focus || m.rest !== l.rest) { S.log[d] = m; changed = true; }
+    }
+    if ((remote.bestStreak || 0) > S.bestStreak) { S.bestStreak = remote.bestStreak; changed = true; }
+    const rc = remote.cycle, lc = S.cycle;
+    if (rc && (!lc || rc.day > lc.day || (rc.day === lc.day && rc.n > lc.n))) { S.cycle = rc; changed = true; }
+    return changed;
+  }
+  let syncBusy = false;
+  async function syncNow(quiet) {
+    if (!syncOn() || syncBusy) return;
+    syncBusy = true;
+    try {
+      const r = await fetch(syncUrl());
+      if (r.ok) {
+        const doc = await r.json();
+        try { if (mergeData(JSON.parse(doc.fields.data.stringValue))) { save(); renderTabs(); renderStreak(); } } catch {}
+      } else if (r.status !== 404) throw new Error("HTTP " + r.status);
+      const body = { fields: { data: { stringValue: JSON.stringify({ log: S.log, bestStreak: S.bestStreak, cycle: S.cycle || null }) } } };
+      const w = await fetch(syncUrl() + "&updateMask.fieldPaths=data", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!w.ok) throw new Error("HTTP " + w.status);
+      if (!quiet) setSyncMsg("Sincronizado ✓ " + new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }));
+    } catch (e) { if (!quiet) setSyncMsg("No se pudo sincronizar (" + e.message + ")."); }
+    syncBusy = false;
+  }
+  function setSyncMsg(t) { const m = $("syncMsg"); if (m) m.textContent = t; }
+  (function syncUi() {
+    $("syncBtn").onclick = () => {
+      $("syncBox").classList.toggle("open");
+      $("syncCode").value = localStorage.getItem(SKEY) || "";
+      setSyncMsg(!SYNC.projectId ? "Falta configurar el servicio de sincronización (ver README)." : syncOn() ? "Activa en este dispositivo." : "Crea un código y usa el mismo en el otro dispositivo.");
+    };
+    $("syncGen").onclick = () => { const a = new Uint8Array(12); crypto.getRandomValues(a); $("syncCode").value = Array.from(a, (b) => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join(""); setSyncMsg("Apunta este código: lo necesitas en el otro dispositivo. Pulsa Activar."); };
+    $("syncOn").onclick = () => {
+      const c = $("syncCode").value.trim().toLowerCase();
+      if (c.length < 10) return setSyncMsg("El código debe tener al menos 10 caracteres.");
+      if (!SYNC.projectId) return setSyncMsg("Falta configurar el servicio de sincronización (ver README).");
+      localStorage.setItem(SKEY, c); setSyncMsg("Sincronizando…"); syncNow(false);
+    };
+    $("syncOff").onclick = () => { localStorage.removeItem(SKEY); $("syncCode").value = ""; setSyncMsg("Sincronización desactivada en este dispositivo."); };
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) syncNow(true); });
+    setInterval(() => { if (!document.hidden) syncNow(true); }, 60000);
+    setTimeout(() => syncNow(true), 800);
+  })();
+
   // Botón pequeño abajo a la derecha: quitar / poner la música (se recuerda)
   (function muteBtn() {
     const b = $("muteBtn");
@@ -575,6 +647,7 @@
     beep();
     setMode(wasFocus ? "rest" : "focus");
     renderTabs(); renderStreak();
+    if (typeof syncNow === "function") syncNow(true);
   }
 
   // ======================= Render =======================
