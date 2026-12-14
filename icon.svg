@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#8d7bd0"/>
-  <text x="256" y="322" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="250" fill="#fff" letter-spacing="-6">Po</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="rgb(141,123,208)"/><stop offset="1" stop-color="rgb(141,123,208)" stop-opacity=".62"/></linearGradient></defs><rect width="40" height="40" rx="11" fill="#8d7bd0"/><rect width="40" height="40" rx="11" fill="url(#g)"/><text x="20" y="28" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="25" fill="#fff" letter-spacing="-1.2">Po</text><circle cx="32.5" cy="8.5" r="2.4" fill="#fff" opacity=".85"/></svg>
