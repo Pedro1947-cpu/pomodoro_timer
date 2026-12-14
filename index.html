@@ -160,8 +160,13 @@
     .cycle { top: calc(18px + env(safe-area-inset-top)); }
     .cycle i { width: 38px; }
     .mute { bottom: calc(26px + env(safe-area-inset-bottom)); }
-    .upd { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%; translate: -50% 0; z-index: 30; display: none; padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,.15); background: rgba(24,22,34,.92); color: #fff; font: inherit; font-size: .8rem; backdrop-filter: blur(12px); }
-  .upd.show { display: block; }
+    .upd { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 12px; right: 12px; margin: 0 auto; max-width: 380px; z-index: 30; display: none; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,.12); background: rgba(24,22,34,.94); color: #fff; font: inherit; text-align: left; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 10px 30px rgba(0,0,0,.4); cursor: pointer; }
+  .upd.show { display: flex; animation: updIn .35s cubic-bezier(.2,.8,.2,1); }
+  .upd img { width: 38px; height: 38px; border-radius: 11px; flex: none; }
+  .upd b { display: block; font-size: .85rem; font-weight: 600; }
+  .upd span { display: block; font-size: .74rem; color: rgba(255,255,255,.6); margin-top: 1px; }
+  .upd em { margin-left: auto; font-style: normal; font-size: .76rem; padding: 6px 12px; border-radius: 999px; background: var(--accent); color: #fff; flex: none; }
+  @keyframes updIn { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
   .ver { bottom: calc(6px + env(safe-area-inset-bottom)); }
     .credit { bottom: calc(8px + env(safe-area-inset-bottom)); max-width: 62vw; }
   }
@@ -281,8 +286,8 @@
   <svg class="i on" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
-<button type="button" class="upd" id="updBar">Hay una versión nueva · toca para actualizar</button>
-<div class="ver" id="ver">v40 · 14 dic 16:25</div>
+<button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
+<div class="ver" id="ver">v41 · 14 dic 16:45</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -547,8 +552,13 @@
       if (!m || m[1] === cur) return;
       if (!ticker) { location.reload(); return; }
       const b = $("updBar"); if (b) b.classList.add("show");
+      try { const r = await navigator.serviceWorker.ready; r.showNotification("Pomodoro", { body: "Hay una versión nueva. Toca para actualizar.", icon: "icon-192.png", badge: "icon-192.png", tag: "pomodoro-update" }); } catch {}
     } catch {}
   }
+  navigator.serviceWorker && navigator.serviceWorker.ready.then(async (r) => {
+    try { if (r.periodicSync && (await navigator.permissions.query({ name: "periodic-background-sync" })).state === "granted") await r.periodicSync.register("check-update", { minInterval: 6 * 3600 * 1000 }); } catch {}
+    try { if (r.active) r.active.postMessage({ ver: $("ver").textContent }); } catch {}
+  });
   setTimeout(checkUpdate, 2000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
   setInterval(checkUpdate, 10 * 60 * 1000);
