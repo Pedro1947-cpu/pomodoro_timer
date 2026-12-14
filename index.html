@@ -275,7 +275,7 @@
   <svg class="i on" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
-<div class="ver" id="ver">v36 · 14 dic 14:20</div>
+<div class="ver" id="ver">v37 · 14 dic 14:40</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -540,7 +540,7 @@
 
   // ======================= Sincronización entre dispositivos (Firebase Firestore, opcional) =======================
   // Rellena projectId y apiKey (ver README). El "código" que elijas hace de contraseña: quien lo tenga ve la misma racha.
-  const SYNC = { projectId: "", apiKey: "" };
+  const SYNC = { projectId: "pomodoro-sync-713a4", apiKey: "AIzaSyBx-qikpUgymnw_kU8NAnTuN3JaVd2TNuA" };
   const SKEY = "miPomodoro.syncId";
   const syncOn = () => SYNC.projectId && SYNC.apiKey && localStorage.getItem(SKEY);
   const syncUrl = () => `https://firestore.googleapis.com/v1/projects/${SYNC.projectId}/databases/(default)/documents/sync/${encodeURIComponent(localStorage.getItem(SKEY))}?key=${SYNC.apiKey}`;
