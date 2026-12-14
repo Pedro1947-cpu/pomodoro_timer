@@ -243,7 +243,7 @@
   <svg class="i on" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
-<div class="ver" id="ver">v31 · 14 dic 11:10</div>
+<div class="ver" id="ver">v32 · 14 dic 12:10</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -408,27 +408,31 @@
     };
   })();
 
-  // ======================= Música del descanso (audio/descanso.mp3) =======================
-  const REST_CREDIT = "♪ Journey — luvis · usada con permiso";   // <- crédito
+  // ======================= Música del descanso (lista de canciones en audio/) =======================
+  // Suenan en orden y vuelven a empezar. Si un archivo no existe, se salta.
+  const REST_SONGS = [
+    { file: "audio/descanso.mp3",  credit: "♪ Journey — luvis · usada con permiso" },
+    { file: "audio/descanso2.mp3", credit: "♪ 夜明けのうた — Sugar Me" },
+  ];
   const restMusic = (() => {
     const VOL_REST = 1;                                 // <- volumen (0 a 1): 1 = tal cual el archivo
-    let el = null, fade = null, ok = null;
+    let el = null, idx = 0, active = false, failed = 0;
+    function showCredit(text) { const c = $("credit"); if (!c) return; if (text) c.textContent = text; c.classList.toggle("show", !!text); }
+    function load(i) {
+      idx = i % REST_SONGS.length;
+      el.src = REST_SONGS[idx].file; el.volume = VOL_REST;
+      return el.play().then(() => { failed = 0; showCredit(REST_SONGS[idx].credit); })
+        .catch(() => { if (++failed < REST_SONGS.length && active) load(idx + 1); else { active = false; showCredit(""); } });
+    }
     function ensure() {
       if (el) return;
-      el = new Audio("audio/descanso.mp3"); el.loop = true; el.volume = 0; el.preload = "auto";
-      el.addEventListener("error", () => { ok = false; showCredit(false); });
-    }
-    function showCredit(v) { const c = $("credit"); if (c) { c.textContent = REST_CREDIT; } if (c) c.classList.toggle("show", !!v && !!REST_CREDIT); }
-    function ramp(to, ms) {
-      clearInterval(fade); const from = el.volume, t0 = performance.now();
-      fade = setInterval(() => {
-        const k = Math.min(1, (performance.now() - t0) / ms); el.volume = from + (to - from) * k;
-        if (k >= 1) { clearInterval(fade); if (to === 0) el.pause(); }
-      }, 30);
+      el = new Audio(); el.preload = "auto";
+      el.addEventListener("ended", () => { if (active) load(idx + 1); });
+      el.addEventListener("error", () => { if (active && ++failed < REST_SONGS.length) load(idx + 1); });
     }
     return {
-      on() { if (muted) return; ensure(); if (ok === false) return; el.volume = VOL_REST; el.play().then(() => { ok = true; showCredit(true); }).catch(() => { ok = false; }); },
-      off() { if (el && !el.paused) el.pause(); showCredit(false); },
+      on() { if (muted) return; ensure(); active = true; failed = 0; if (el.src && el.paused && el.currentTime > 0) { el.play().then(() => showCredit(REST_SONGS[idx].credit)).catch(() => {}); } else load(idx); },
+      off() { active = false; if (el && !el.paused) el.pause(); showCredit(""); },
     };
   })();
 
