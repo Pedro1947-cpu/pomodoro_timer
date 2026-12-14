@@ -287,7 +287,7 @@
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
 <button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
-<div class="ver" id="ver">v45 · 14 dic 18:35</div>
+<div class="ver" id="ver">v46 · 14 dic 18:50</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -671,7 +671,7 @@
   let timerReady = false;
   function saveTimer() {
     if (!timerReady) return;
-    try { localStorage.setItem(TKEY, JSON.stringify({ mode, remaining, endAt: ticker ? endAt : null })); } catch {}
+    try { localStorage.setItem(TKEY, JSON.stringify({ mode, remaining, total, endAt: ticker ? endAt : null })); } catch {}
   }
   function loadTimer() { try { return JSON.parse(localStorage.getItem(TKEY) || "null"); } catch { return null; } }
 
@@ -681,6 +681,9 @@
     if (!asked && "Notification" in window && Notification.permission === "default") {
       asked = true; try { Notification.requestPermission(); } catch {}
     }
+    // Ciclo automático: al empezar el descanso largo (o una concentración con el ciclo ya lleno) las barras se vacían,
+    // así la siguiente concentración cuenta como la 1.ª y su descanso vuelve a ser de 10 min.
+    if (cycleN() >= CYCLE) { S.cycle = { day: dayKey(), n: 0, t: Date.now() }; save(); renderStreak && renderStreak(); }
     endAt = Date.now() + remaining * 1000;
     ticker = setInterval(tick, 250);
     if (mode === "focus") noise.on(); else restMusic.on();
@@ -921,6 +924,7 @@
     const t = loadTimer();
     const m = t && MODES[t.mode] ? t.mode : "focus";
     setMode(m);                                              // deja el temporizador completo de esa fase
+    if (t && t.mode === m && t.total > total && m === "rest") { total = t.total; remaining = total; }   // descanso largo ya empezado
     if (t && t.mode === m) {
       if (t.endAt) {                                         // estaba en marcha cuando se recargó / cerró
         const left = Math.round((t.endAt - Date.now()) / 1000);
