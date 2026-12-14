@@ -12,3 +12,4 @@ El audio es de otra persona: este repositorio es privado y solo para uso persona
 
 ## Créditos
 - Descanso: "Journey" — luvis (usada con permiso del autor). El audio vive en `audio/descanso.mp3`.
+- Descanso: "夜明けのうた" — Sugar Me (usada con permiso). El audio vive en `audio/descanso2.mp3`.
