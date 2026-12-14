@@ -279,7 +279,7 @@
   <svg class="i on" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
-<div class="ver" id="ver">v38 · 14 dic 15:05</div>
+<div class="ver" id="ver">v39 · 14 dic 16:10</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -369,8 +369,7 @@
   let muted = false;
   try { muted = localStorage.getItem("miPomodoro.muted") === "1"; } catch {}
   const noise = (() => {
-    let ctx = null, gain = null, src = null;
-    const FILE_VOL = 0.6;                               // <- volumen del mp3 (0 a 1)
+        const FILE_VOL = 0.6;                               // <- volumen del mp3 (0 a 1)
     const VOL = 0.35;                                   // <- volumen del ruido (0 a 1)
     // Ruido marrón estable: se construye en el dominio de la frecuencia (amplitud 1/f, fases al azar)
     // y se pasa a señal con una FFT inversa. Así el volumen no "sube y baja" y el bucle es exactamente
@@ -413,13 +412,18 @@
       if (pk > 0.95) for (let i = 0; i < N; i++) out[i] *= 0.95 / pk;
       return out;
     }
-    function build() {
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const N = 1 << 19, buf = ctx.createBuffer(2, N, ctx.sampleRate);
-      for (let c = 0; c < 2; c++) buf.copyToChannel(brownChannel(N, ctx.sampleRate), c);
-      src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
-      gain = ctx.createGain(); gain.gain.value = 0;
-      src.connect(gain); gain.connect(ctx.destination); src.start();
+    // El ruido se guarda como WAV en memoria y suena en un <audio> normal: así el móvil lo mantiene en
+    // segundo plano y muestra el control multimedia en la notificación.
+    let genEl = null;
+    function wavUrl() {
+      const sr = 22050, N = 1 << 18, data = brownChannel(N, sr);   // ~12 s, bucle exacto (sin empalmes)
+      const buf = new ArrayBuffer(44 + N * 2), v = new DataView(buf);
+      const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+      w(0, "RIFF"); v.setUint32(4, 36 + N * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+      v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      w(36, "data"); v.setUint32(40, N * 2, true);
+      for (let i = 0; i < N; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, data[i])) * 32767, true);
+      return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
     }
     // Si hay un audio/ruido_marron.mp3, suena ese en bucle; si no, el ruido generado
     const FILE = "audio/ruido_marron.mp3";
@@ -439,18 +443,10 @@
         if (k >= 1) { clearInterval(fade); if (to === 0) el.pause(); }
       }, 30);
     }
-    function onGenerated() { try { if (!ctx) build(); if (ctx.state === "suspended") ctx.resume(); gain.gain.cancelScheduledValues(ctx.currentTime); gain.gain.setTargetAtTime(VOL, ctx.currentTime, 0.4); } catch {} }
-    function offGenerated() { try { if (ctx && gain) { gain.gain.cancelScheduledValues(ctx.currentTime); gain.gain.setTargetAtTime(0, ctx.currentTime, 0.15); } } catch {} }
+    function onGenerated() { try { if (!genEl) { genEl = new Audio(wavUrl()); genEl.loop = true; } genEl.volume = VOL; genEl.play().catch(() => {}); } catch {} }
+    function offGenerated() { try { if (genEl) genEl.pause(); } catch {} }
     return {
-      on() {
-        if (muted) return;
-        ensureEl();
-        // Safari/Chrome solo dejan sonar si el audio se desbloquea dentro del gesto (la pulsación de Space):
-        // se crea y reanuda el contexto aquí mismo, antes de cualquier espera.
-        try { if (!ctx) build(); if (ctx.state === "suspended") ctx.resume(); } catch {}
-        if (fileOk === false) return onGenerated();
-        el.play().then(() => { fileOk = true; ramp(FILE_VOL, 800); }).catch(() => { fileOk = false; onGenerated(); });
-      },
+      on() { if (muted) return; onGenerated(); },
       off() { if (el && !el.paused) ramp(0, 300); offGenerated(); },
     };
   })();
@@ -662,6 +658,27 @@
     if (typeof syncNow === "function") syncNow(true);
   }
 
+  // ======================= Notificación multimedia (móvil / bloqueo de pantalla) =======================
+  let msKey = "";
+  function updateMedia() {
+    if (!("mediaSession" in navigator)) return;
+    const m = Math.floor(remaining / 60), sec = remaining % 60;
+    const title = `${pad(m)}:${pad(sec)} · ${MODES[mode].tab}`;
+    navigator.mediaSession.playbackState = ticker ? "playing" : "paused";
+    if (title === msKey) return; msKey = title;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({ title, artist: "Pomodoro", album: mode === "focus" ? "Ruido marrón" : "Descanso", artwork: [{ src: "icon-192.png", sizes: "192x192", type: "image/png" }, { src: "icon-512.png", sizes: "512x512", type: "image/png" }] });
+      if (navigator.mediaSession.setPositionState && total) navigator.mediaSession.setPositionState({ duration: total, position: Math.min(total, Math.max(0, total - remaining)), playbackRate: 1 });
+    } catch {}
+  }
+  if ("mediaSession" in navigator) {
+    try {
+      navigator.mediaSession.setActionHandler("play", () => { if (!ticker) start(); });
+      navigator.mediaSession.setActionHandler("pause", () => { if (ticker) { tick(); stop(); } });
+      navigator.mediaSession.setActionHandler("stop", () => { if (ticker) { tick(); stop(); } });
+    } catch {}
+  }
+
   // ======================= Render =======================
   function render() {
     const m = Math.floor(remaining / 60), s = remaining % 60;
@@ -675,7 +692,7 @@
     { const f = (100 * (1 - remaining / total)) + "%"; $("bar").style.width = f; $("dot").style.left = f; }
     document.title = `${pad(m)}:${pad(s)} · ${MODES[mode].tab}`;
     $("stage").classList.toggle("running", !!ticker);
-    saveTimer();
+    saveTimer(); updateMedia();
     const touched = ticker || remaining < total;
     $("stage").classList.toggle("paused", !ticker && remaining < total);   // la frase solo se ve en pausa
     document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", b.dataset.mode === mode ? "true" : "false"));
@@ -720,8 +737,11 @@
     } catch {}
   }
   function notify(title, body) {
+    try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch {}
     if (!("Notification" in window) || Notification.permission !== "granted") return;
-    try { new Notification(title, { body }); } catch {}
+    const opts = { body, icon: "icon-192.png", badge: "icon-192.png", tag: "pomodoro" };
+    if (navigator.serviceWorker && navigator.serviceWorker.ready) navigator.serviceWorker.ready.then((r) => r.showNotification(title, opts)).catch(() => { try { new Notification(title, opts); } catch {} });
+    else { try { new Notification(title, opts); } catch {} }
   }
 
   // ======================= Controles =======================
