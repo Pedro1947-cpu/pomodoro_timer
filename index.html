@@ -287,7 +287,7 @@
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
 <button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
-<div class="ver" id="ver">v42 · 14 dic 17:10</div>
+<div class="ver" id="ver">v43 · 14 dic 17:40</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -709,7 +709,15 @@
 
   // ======================= Notificación multimedia (móvil / bloqueo de pantalla) =======================
   let msKey = "";
+  let apKey = "";
+  function updateApp() {                       // puente con la app de Android (si existe)
+    if (!window.AndroidTimer) return;
+    const k = (ticker ? 1 : 0) + "|" + mode + "|" + (ticker ? endAt : 0);
+    if (k === apKey) return; apKey = k;
+    try { window.AndroidTimer.update(!!ticker, mode === "focus" ? "Concentración" : "Descanso", ticker ? endAt : 0); } catch {}
+  }
   function updateMedia() {
+    updateApp();
     if (!("mediaSession" in navigator)) return;
     const m = Math.floor(remaining / 60), sec = remaining % 60;
     const title = `${pad(m)}:${pad(sec)} · ${MODES[mode].tab}`;
@@ -786,6 +794,7 @@
     } catch {}
   }
   function notify(title, body) {
+    if (window.AndroidTimer) { try { window.AndroidTimer.alert(title, body); } catch {} return; }
     try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch {}
     if (!("Notification" in window) || Notification.permission !== "granted") return;
     const opts = { body, icon: "icon-192.png", badge: "icon-192.png", tag: "pomodoro" };
