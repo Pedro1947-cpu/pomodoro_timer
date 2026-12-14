@@ -227,6 +227,10 @@
   .sync { margin-top: 10px; }
   .sync > button, .syncbox button { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.09); color: rgba(255,255,255,.75); border-radius: 10px; padding: 6px 10px; font-size: .74rem; }
   .sync > button:hover, .syncbox button:hover { background: rgba(255,255,255,.12); color: #fff; }
+  .ptabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: rgba(255,255,255,.07); border-radius: 14px; padding: 4px; margin: 0 28px 14px 0; }
+  .ptabs button { background: none; border: 0; color: rgba(255,255,255,.6); padding: 8px; border-radius: 11px; font: inherit; font-size: .85rem; cursor: pointer; }
+  .ptabs button.on { background: var(--accent); color: #fff; }
+  [hidden] { display: none !important; }
   .syncbox { display: none; margin-top: 8px; }
   .syncbox.open { display: block; }
   .syncbox input { width: 100%; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.1); border-radius: 10px; padding: 8px 10px; color: #fff; font: inherit; font-size: .8rem; user-select: text; -webkit-user-select: text; }
@@ -275,7 +279,7 @@
   <svg class="i on" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
-<div class="ver" id="ver">v37 · 14 dic 14:40</div>
+<div class="ver" id="ver">v38 · 14 dic 15:05</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -287,7 +291,8 @@
 
 <dialog id="streakDlg" class="stats-dlg">
   <button class="x-close" id="closeStreak" aria-label="Cerrar">✕</button>
-  <h2>Estadísticas</h2>
+  <div class="ptabs" id="ptabs"><button type="button" data-p="stats" class="on">Estadísticas</button><button type="button" data-p="sync">Sincronizar</button></div>
+<div id="statsPane">
 
   <div class="seg" id="seg">
     <button data-r="today" class="on">Hoy</button>
@@ -308,9 +313,11 @@
     <div><div class="k">Mejor racha</div><div class="v"><b id="stBest">0</b> días</div></div>
   </div>
   <p class="foot">Una sesión de concentración (<span id="footMin">50</span> min) mantiene viva tu racha.</p>
+</div>
+<div id="syncPane" hidden>
   <div class="sync">
-    <button type="button" id="syncBtn">Sincronizar con otro dispositivo</button>
-    <div class="syncbox" id="syncBox">
+    <p class="foot" style="margin-top:4px">Usa el mismo código en otro dispositivo para compartir racha, estadísticas y ciclo.</p>
+    <div class="syncbox open" id="syncBox">
       <input id="syncCode" placeholder="Código de sincronización" autocomplete="off" autocapitalize="off" spellcheck="false">
       <div class="row"><button type="button" id="syncGen">Crear código</button><button type="button" id="syncOn">Activar</button><button type="button" id="syncOff">Desactivar</button></div>
       <p id="syncMsg"></p>
@@ -576,11 +583,16 @@
   }
   function setSyncMsg(t) { const m = $("syncMsg"); if (m) m.textContent = t; }
   (function syncUi() {
-    $("syncBtn").onclick = () => {
-      $("syncBox").classList.toggle("open");
+    const showPane = (p) => {
+      $("statsPane").hidden = p !== "stats"; $("syncPane").hidden = p !== "sync";
+      document.querySelectorAll("#ptabs button").forEach((b) => b.classList.toggle("on", b.dataset.p === p));
+      if (p === "sync") syncInit();
+    };
+    document.querySelectorAll("#ptabs button").forEach((b) => b.onclick = () => showPane(b.dataset.p));
+    function syncInit() {
       $("syncCode").value = localStorage.getItem(SKEY) || "";
       setSyncMsg(!SYNC.projectId ? "Falta configurar el servicio de sincronización (ver README)." : syncOn() ? "Activa en este dispositivo." : "Crea un código y usa el mismo en el otro dispositivo.");
-    };
+    }
     $("syncGen").onclick = () => { const a = new Uint8Array(12); crypto.getRandomValues(a); $("syncCode").value = Array.from(a, (b) => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join(""); setSyncMsg("Apunta este código: lo necesitas en el otro dispositivo. Pulsa Activar."); };
     $("syncOn").onclick = () => {
       const c = $("syncCode").value.trim().toLowerCase();
