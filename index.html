@@ -287,7 +287,7 @@
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
 <button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
-<div class="ver" id="ver">v44 · 14 dic 18:20</div>
+<div class="ver" id="ver">v45 · 14 dic 18:35</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -360,7 +360,8 @@
   const today = () => ({ focus: 0, rest: 0, ...(S.log[dayKey()] || {}) });
   // Ciclo del día: barritas completadas hacia el descanso largo. Se reinicia solo al cambiar de día.
   const cycleN = () => (S.cycle && S.cycle.day === dayKey() ? S.cycle.n : 0);
-  const restMinutes = () => (cycleN() >= CYCLE ? LONG_REST : MINUTES.rest);
+  let shortRest = false;                          // tocar "Descanso" estando ya en descanso largo lo pasa a 10 min (y al revés)
+  const restMinutes = () => (cycleN() >= CYCLE && !shortRest ? LONG_REST : MINUTES.rest);
   const minutesFor = (m) => (m === "focus" ? MINUTES.focus : restMinutes());
   function bump(kind) { const t = today(); t[kind] += 1; S.log[dayKey()] = t; }
   function streak() {
@@ -702,6 +703,7 @@
     save();
     notify(wasFocus ? "¡Pomodoro completado!" : "Descanso terminado", wasFocus ? "Toca descansar." : "Vuelve a concentrarte.");
     beep();
+    shortRest = false;
     setMode(wasFocus ? "rest" : "focus");
     renderTabs(); renderStreak();
     if (typeof syncNow === "function") syncNow(true);
@@ -772,7 +774,7 @@
       b.className = "tab"; b.role = "tab"; b.dataset.mode = k;
       b.textContent = MODES[k].tab;
       const c = document.createElement("small"); c.textContent = t[k]; b.appendChild(c);
-      b.onclick = () => setMode(k);
+      b.onclick = () => { if (k === "rest" && mode === "rest" && !ticker && cycleN() >= CYCLE) shortRest = !shortRest; setMode(k); };
       box.appendChild(b);
     }
     render();
