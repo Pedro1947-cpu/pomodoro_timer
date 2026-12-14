@@ -131,7 +131,7 @@
   .mini { background: none; border: 0; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: rgba(255,255,255,.8); }
   .mini:hover { background: rgba(255,255,255,.1); }
   /* Cuatro barritas partidas: concentraciones del día hacia el descanso largo */
-  .cycle { position: fixed; top: 26px; left: 50%; transform: translateX(-50%); z-index: 4; display: flex; gap: 10px; pointer-events: none; }
+  .cycle { position: fixed; top: 26px; left: 50%; transform: translateX(-50%); z-index: 4; display: flex; gap: 10px; padding: 12px 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .cycle i { display: block; width: 46px; height: 6px; border-radius: 6px; background: rgba(255,255,255,.12); transition: background .5s ease, box-shadow .5s ease; }
   .cycle i.on { background: var(--accent); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 65%, transparent); }
   .cycle i.now { animation: pulseBar 1.6s ease-in-out infinite; }
@@ -287,7 +287,7 @@
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
 <button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
-<div class="ver" id="ver">v46 · 14 dic 18:50</div>
+<div class="ver" id="ver">v47 · 14 dic 19:00</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -808,6 +808,8 @@
   }
 
   // ======================= Controles =======================
+  // Tocar las 4 barras del ciclo las pone a 0 (y el descanso vuelve a 10 min).
+  $("cycle").onclick = () => { shortRest = false; S.cycle = { day: dayKey(), n: 0, t: Date.now() }; save(); if (ticker) { render(); return; } setMode(mode); renderStreak(); };
   $("startBtn").onclick = () => { if (ticker) { tick(); stop(); } else start(); };
   // ======================= Estadísticas =======================
   const DOW = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -924,7 +926,7 @@
     const t = loadTimer();
     const m = t && MODES[t.mode] ? t.mode : "focus";
     setMode(m);                                              // deja el temporizador completo de esa fase
-    if (t && t.mode === m && t.total > total && m === "rest") { total = t.total; remaining = total; }   // descanso largo ya empezado
+    if (t && t.mode === m && t.endAt && t.total > total && m === "rest") { total = t.total; remaining = total; }   // descanso largo ya empezado
     if (t && t.mode === m) {
       if (t.endAt) {                                         // estaba en marcha cuando se recargó / cerró
         const left = Math.round((t.endAt - Date.now()) / 1000);
