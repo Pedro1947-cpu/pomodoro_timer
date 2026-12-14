@@ -287,7 +287,7 @@
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
 <button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
-<div class="ver" id="ver">v43 · 14 dic 17:40</div>
+<div class="ver" id="ver">v44 · 14 dic 18:20</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -606,7 +606,7 @@
     }
     if ((remote.bestStreak || 0) > S.bestStreak) { S.bestStreak = remote.bestStreak; changed = true; }
     const rc = remote.cycle, lc = S.cycle;
-    if (rc && (!lc || rc.day > lc.day || (rc.day === lc.day && rc.n > lc.n))) { S.cycle = rc; changed = true; }
+    if (rc && (!lc || (rc.t || 0) > (lc.t || 0) || (!rc.t && !lc.t && (rc.day > lc.day || (rc.day === lc.day && rc.n > lc.n))))) { S.cycle = rc; changed = true; }
     return changed;
   }
   let syncBusy = false;
@@ -696,8 +696,8 @@
     const wasFocus = mode === "focus";
     const wasLong = !wasFocus && total === LONG_REST * 60 && cycleN() >= CYCLE;
     bump(mode);
-    if (wasFocus) S.cycle = { day: dayKey(), n: Math.min(CYCLE, cycleN() + 1) };
-    else if (wasLong) S.cycle = { day: dayKey(), n: 0 };
+    if (wasFocus) S.cycle = { day: dayKey(), n: cycleN() >= CYCLE ? 1 : cycleN() + 1, t: Date.now() };   // la 5.ª empieza un ciclo nuevo
+    else if (wasLong) S.cycle = { day: dayKey(), n: 0, t: Date.now() };
     if (wasFocus) S.bestStreak = Math.max(S.bestStreak, streak());
     save();
     notify(wasFocus ? "¡Pomodoro completado!" : "Descanso terminado", wasFocus ? "Toca descansar." : "Vuelve a concentrarte.");
