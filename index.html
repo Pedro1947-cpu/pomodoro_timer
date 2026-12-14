@@ -134,6 +134,12 @@
   @keyframes pulseBar { 0%,100% { background: rgba(255,255,255,.12); } 50% { background: color-mix(in srgb, var(--accent) 55%, transparent); } }
   .credit { position: fixed; left: 14px; bottom: 9px; z-index: 4; font-size: .72rem; color: rgba(255,255,255,.5); opacity: 0; transition: opacity .8s ease; pointer-events: none; }
   .credit.show { opacity: 1; }
+  .mute { position: fixed; right: 12px; bottom: 28px; z-index: 6; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: rgba(16,16,22,.55); border: 1px solid rgba(255,255,255,.08); color: rgba(255,255,255,.55); transition: color .2s, background .2s, transform .2s; }
+  .mute:hover { color: #fff; background: rgba(16,16,22,.85); transform: scale(1.1); }
+  .mute svg.i { width: 16px; height: 16px; }
+  .mute .off { display: none; }
+  .mute.muted .on { display: none; } .mute.muted .off { display: block; }
+  .mute.muted { color: #ff9f9f; }
   .ver { position: fixed; right: 12px; bottom: 8px; z-index: 4; font-size: .68rem; color: rgba(255,255,255,.38); font-variant-numeric: tabular-nums; pointer-events: none; user-select: none; }
   .hidden { display: none !important; }
 
@@ -233,7 +239,11 @@
 
 <div class="cycle" id="cycle" aria-label="Concentraciones del día hacia el descanso largo"><i></i><i></i><i></i><i></i></div>
 <div class="credit" id="credit"></div>
-<div class="ver" id="ver">v30 · 14 dic 10:35</div>
+<button class="mute" id="muteBtn" aria-label="Quitar la música" title="Quitar / poner la música">
+  <svg class="i on" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+  <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
+</button>
+<div class="ver" id="ver">v31 · 14 dic 11:10</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -309,6 +319,8 @@
   let mode = "focus", total, remaining, endAt = null, ticker = null, asked = false;
 
   // ======================= Ruido marrón (generado aquí, sin descargas) =======================
+  let muted = false;
+  try { muted = localStorage.getItem("miPomodoro.muted") === "1"; } catch {}
   const noise = (() => {
     let ctx = null, gain = null, src = null;
     const FILE_VOL = 0.6;                               // <- volumen del mp3 (0 a 1)
@@ -384,6 +396,7 @@
     function offGenerated() { try { if (ctx && gain) { gain.gain.cancelScheduledValues(ctx.currentTime); gain.gain.setTargetAtTime(0, ctx.currentTime, 0.15); } } catch {} }
     return {
       on() {
+        if (muted) return;
         ensureEl();
         // Safari/Chrome solo dejan sonar si el audio se desbloquea dentro del gesto (la pulsación de Space):
         // se crea y reanuda el contexto aquí mismo, antes de cualquier espera.
@@ -414,7 +427,7 @@
       }, 30);
     }
     return {
-      on() { ensure(); if (ok === false) return; el.volume = VOL_REST; el.play().then(() => { ok = true; showCredit(true); }).catch(() => { ok = false; }); },
+      on() { if (muted) return; ensure(); if (ok === false) return; el.volume = VOL_REST; el.play().then(() => { ok = true; showCredit(true); }).catch(() => { ok = false; }); },
       off() { if (el && !el.paused) el.pause(); showCredit(false); },
     };
   })();
@@ -471,6 +484,20 @@
     function loop(t) { if (!document.hidden) draw(t); requestAnimationFrame(loop); }
     size(); addEventListener("resize", () => { size(); if (still) draw(0); });
     if (still) draw(0); else requestAnimationFrame(loop);
+  })();
+
+  // Botón pequeño abajo a la derecha: quitar / poner la música (se recuerda)
+  (function muteBtn() {
+    const b = $("muteBtn");
+    const paint = () => { b.classList.toggle("muted", muted); b.setAttribute("aria-label", muted ? "Poner la música" : "Quitar la música"); };
+    paint();
+    b.onclick = () => {
+      muted = !muted;
+      try { localStorage.setItem("miPomodoro.muted", muted ? "1" : "0"); } catch {}
+      paint(); b.blur();
+      if (muted) { noise.off(); restMusic.off(); }
+      else if (ticker) { if (mode === "focus") noise.on(); else restMusic.on(); }
+    };
   })();
 
   // ======================= El tiempo sobrevive a las recargas =======================
