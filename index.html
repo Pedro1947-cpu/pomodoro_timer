@@ -2,7 +2,11 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#13111c">
 <title>Pomodoro Timer</title>
 <link rel="manifest" href="manifest.webmanifest?v=30">
 <link rel="icon" type="image/svg+xml" href="icon.svg?v=30">
@@ -140,6 +144,25 @@
   .mute .off { display: none; }
   .mute.muted .on { display: none; } .mute.muted .off { display: block; }
   .mute.muted { color: #ff9f9f; }
+  /* Móvil / pantallas táctiles: no hay barra espaciadora ni "acercar el ratón" */
+  html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  .clock { cursor: pointer; }
+  @media (hover: none) {
+    .flame-dock { opacity: .55; transform: translate(-50%, 0) scale(1); pointer-events: auto; bottom: calc(18px + env(safe-area-inset-bottom)); }
+    .flame-dock.open { opacity: 1; }
+    .hint { display: block; }
+  }
+  .hint { display: none; position: absolute; top: calc(100% + 22px); left: 50%; transform: translateX(-50%); font-size: .74rem; color: rgba(255,255,255,.4); white-space: nowrap; pointer-events: none; }
+  @media (max-width: 520px) {
+    .time-big { font-size: clamp(3.4rem, 22vw, 5rem) !important; }
+    .tab { padding: 8px 12px; }
+    dialog.stats-dlg { width: calc(100vw - 20px); bottom: calc(92px + env(safe-area-inset-bottom)); max-height: calc(100vh - 150px); padding: 16px; }
+    .cycle { top: calc(18px + env(safe-area-inset-top)); }
+    .cycle i { width: 38px; }
+    .mute { bottom: calc(26px + env(safe-area-inset-bottom)); }
+    .ver { bottom: calc(6px + env(safe-area-inset-bottom)); }
+    .credit { bottom: calc(8px + env(safe-area-inset-bottom)); max-width: 62vw; }
+  }
   .ver { position: fixed; right: 12px; bottom: 8px; z-index: 4; font-size: .68rem; color: rgba(255,255,255,.38); font-variant-numeric: tabular-nums; pointer-events: none; user-select: none; }
   .hidden { display: none !important; }
 
@@ -182,9 +205,9 @@
   .big { margin: 16px 0 12px; display: flex; align-items: baseline; gap: 8px; }
   .big b { font-size: 1.8rem; font-weight: 700; }
   .big span { color: var(--muted); font-size: .85rem; }
-  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px 4px; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px 4px; }
   .cal .dow { text-align: center; color: var(--muted); font-size: .72rem; padding: 2px 0 6px; }
-  .cal .day { min-height: 50px; padding: 5px 6px; border-radius: 10px; color: rgba(255,255,255,.28); }
+  .cal .day { min-height: 50px; min-width: 0; padding: 5px 6px; border-radius: 10px; color: rgba(255,255,255,.28); }
   .cal .day .d { font-size: .7rem; }
   .cal .day .m { font-size: .82rem; margin-top: 6px; }
   .cal .day.sel { color: rgba(255,255,255,.72); }
@@ -230,6 +253,7 @@
     <div class="time">
       <div class="time-big"><span id="tm">50</span><span class="colon">:</span><span id="ts">00</span></div>
       <div class="pl" aria-hidden="true"><i id="bar"></i><b id="dot"></b></div>
+      <div class="hint">Toca el reloj para empezar o pausar</div>
       <div class="phase"><span class="dot"></span><span id="phaseLabel">Sesión de Concentración</span></div>
     </div>
   </div>
@@ -243,7 +267,7 @@
   <svg class="i on" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
-<div class="ver" id="ver">v33 · 14 dic 12:20</div>
+<div class="ver" id="ver">v34 · 14 dic 13:40</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -489,6 +513,12 @@
     size(); addEventListener("resize", () => { size(); if (still) draw(0); });
     if (still) draw(0); else requestAnimationFrame(loop);
   })();
+
+  // Toque en el reloj = barra espaciadora (empezar / pausar)
+  document.querySelector(".clock").addEventListener("click", () => {
+    if (document.querySelector("dialog[open]:not(.stats-dlg)")) return;
+    $("startBtn").click();
+  });
 
   // Botón pequeño abajo a la derecha: quitar / poner la música (se recuerda)
   (function muteBtn() {
