@@ -291,7 +291,7 @@
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
 <button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
-<div class="ver" id="ver">v50 · 15 dic 22:40</div>
+<div class="ver" id="ver">v51 · 15 dic 22:50</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -375,7 +375,7 @@
   const LOW_MIN = 20;
   const focusMin = () => (low ? LOW_MIN : MINUTES.focus);
   const minutesFor = (m) => (m === "focus" ? focusMin() : restMinutes());
-  function bump(kind) { const t = today(); t[kind] += 1; if (kind === "focus" && low) t.low = (t.low || 0) + 1; S.log[dayKey()] = t; }
+  function bump(kind) { const t = today(); t[kind] += 1; S.log[dayKey()] = t; }
   function streak() {
     let n = 0; const d = new Date();
     if (!(S.log[dayKey(d)] || {}).focus) d.setDate(d.getDate() - 1);
@@ -619,8 +619,8 @@
     let changed = false;
     for (const [d, r] of Object.entries(remote.log || {})) {
       const l = S.log[d] || { focus: 0, rest: 0 };
-      const m = { focus: Math.max(l.focus || 0, r.focus || 0), rest: Math.max(l.rest || 0, r.rest || 0) };
-      if (m.focus !== l.focus || m.rest !== l.rest) { S.log[d] = m; changed = true; }
+      const m = { focus: Math.max(l.focus || 0, r.focus || 0), rest: Math.max(l.rest || 0, r.rest || 0), light: Math.max(l.light || 0, r.light || 0) };
+      if (m.focus !== l.focus || m.rest !== l.rest || m.light !== (l.light || 0)) { S.log[d] = m; changed = true; }
     }
     if ((remote.bestStreak || 0) > S.bestStreak) { S.bestStreak = remote.bestStreak; changed = true; }
     const rc = remote.cycle, lc = S.cycle;
@@ -716,6 +716,14 @@
     stop();
     const wasFocus = mode === "focus";
     const wasLong = !wasFocus && total === LONG_REST * 60 && cycleN() >= CYCLE;
+    const light = wasFocus && total === LOW_MIN * 60;        // repaso ligero: solo suma a las estadísticas
+    if (light) {
+      const t = today(); t.light = (t.light || 0) + 1; S.log[dayKey()] = t; save();
+      notify("Repaso ligero completado", "Suma a tus estadísticas.");
+      beep(); setMode("focus"); renderTabs(); renderStreak();
+      if (typeof syncNow === "function") syncNow(true);
+      return;
+    }
     bump(mode);
     if (wasFocus) S.cycle = { day: dayKey(), n: cycleN() >= CYCLE ? 1 : cycleN() + 1, t: Date.now() };   // la 5.ª empieza un ciclo nuevo
     else if (wasLong) S.cycle = { day: dayKey(), n: 0, t: Date.now() };
@@ -838,7 +846,7 @@
   const midnight = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
   const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
   const mondayOf = (d) => addDays(midnight(d), -((d.getDay() + 6) % 7));
-  const minsOf = (d) => { const e = S.log[dayKey(d)] || {}, f = e.focus || 0, l = Math.min(f, e.low || 0); return (f - l) * MINUTES.focus + l * LOW_MIN; };
+  const minsOf = (d) => { const e = S.log[dayKey(d)] || {}; return (e.focus || 0) * MINUTES.focus + (e.light || 0) * LOW_MIN; };
   const fmt = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
   function bestStreak() {
     const days = Object.keys(S.log).filter((k) => S.log[k].focus).sort();
