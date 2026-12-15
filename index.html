@@ -291,7 +291,7 @@
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
 <button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
-<div class="ver" id="ver">v51 · 15 dic 22:50</div>
+<div class="ver" id="ver">v52 · 15 dic 22:55</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -720,7 +720,8 @@
     if (light) {
       const t = today(); t.light = (t.light || 0) + 1; S.log[dayKey()] = t; save();
       notify("Repaso ligero completado", "Suma a tus estadísticas.");
-      beep(); setMode("focus"); renderTabs(); renderStreak();
+      beep(); if (low) $("lowBtn").click(); else setMode("focus");   // el modo de 20 min se apaga solo: vuelve el normal (50)
+      renderTabs(); renderStreak();
       if (typeof syncNow === "function") syncNow(true);
       return;
     }
