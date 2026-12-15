@@ -138,10 +138,10 @@
   @keyframes pulseBar { 0%,100% { background: rgba(255,255,255,.12); } 50% { background: color-mix(in srgb, var(--accent) 55%, transparent); } }
   .credit { position: fixed; left: 14px; bottom: 9px; z-index: 4; font-size: .72rem; color: rgba(255,255,255,.5); opacity: 0; transition: opacity .8s ease; pointer-events: none; }
   .credit.show { opacity: 1; }
-  .lowbtn { position: fixed; top: 16px; right: 16px; z-index: 6; height: 32px; padding: 0 13px; border-radius: 11px; background: rgba(16,16,22,.7); border: 1px solid rgba(255,255,255,.1); color: rgba(255,255,255,.7); font: inherit; font-size: .72rem; opacity: 0; pointer-events: none; transform: translateY(-6px); white-space: nowrap; overflow: hidden; max-width: 240px; transition: opacity .25s, transform .3s cubic-bezier(.2,.8,.2,1), max-width .35s cubic-bezier(.2,.8,.2,1), padding .3s, right .3s, height .3s, color .2s, background .2s, border-color .2s; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .lowbtn { position: fixed; top: 16px; right: 16px; z-index: 6; height: 32px; padding: 0 13px; border-radius: 11px; background: rgba(16,16,22,.7); border: 1px solid rgba(255,255,255,.1); color: rgba(255,255,255,.7); font: inherit; font-size: .72rem; opacity: 0; pointer-events: none; transform: translateY(-6px); white-space: nowrap; overflow: hidden; width: 176px; text-align: center; transition: opacity .6s ease, transform .7s cubic-bezier(.4,0,.2,1), width .75s cubic-bezier(.4,0,.2,1), height .75s cubic-bezier(.4,0,.2,1), padding .75s cubic-bezier(.4,0,.2,1), right .75s cubic-bezier(.4,0,.2,1), top .75s cubic-bezier(.4,0,.2,1), border-radius .75s cubic-bezier(.4,0,.2,1), color .45s ease, background .6s ease, border-color .6s ease, box-shadow .6s ease; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
   .lowbtn.show { opacity: 1; pointer-events: auto; transform: none; }
   /* Activo y sin el cursor cerca: se desliza y queda como un punto que asoma en el borde, siempre visible */
-  .lowbtn.on:not(.show) { opacity: 1; pointer-events: auto; transform: none; max-width: 14px; min-width: 14px; height: 14px; padding: 0; right: -4px; top: 22px; font-size: 0; border-radius: 50%; background: var(--accent); border-color: transparent; box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent); }
+  .lowbtn.on:not(.show) { opacity: 1; pointer-events: auto; transform: none; width: 14px; height: 14px; padding: 0; right: -4px; top: 22px; color: transparent; border-radius: 50%; background: var(--accent); border-color: transparent; box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent); }
   @media (hover: none) { .lowbtn:not(.on) { opacity: 1; pointer-events: auto; transform: none; top: calc(44px + env(safe-area-inset-top)); } .lowbtn.on { top: calc(44px + env(safe-area-inset-top)); } }
   .lowbtn:hover { color: #fff; }
   .lowbtn.on { color: #fff; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, rgba(16,16,22,.7)); }
@@ -295,7 +295,7 @@
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
 <button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
-<div class="ver" id="ver">v54 · 15 dic 23:15</div>
+<div class="ver" id="ver">v55 · 15 dic 23:25</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -839,7 +839,7 @@
 
   // ======================= Controles =======================
   // Tocar las 4 barras del ciclo las pone a 0 (y el descanso vuelve a 10 min).
-  { const lb = $("lowBtn"), paint = () => { lb.classList.toggle("on", low); lb.setAttribute("aria-pressed", low ? "true" : "false"); lb.textContent = low ? "Bajo rendimiento · 20 min ✓" : "Bajo rendimiento · 20 min"; };
+  { const lb = $("lowBtn"), paint = () => { lb.classList.toggle("on", low); lb.setAttribute("aria-pressed", low ? "true" : "false"); lb.textContent = "Bajo rendimiento · 20 min"; };
     paint();
     lb.onclick = () => { low = !low; try { localStorage.setItem("miPomodoro.low", low ? "1" : "0"); } catch {} paint(); if (!ticker && mode === "focus") setMode("focus"); renderStreak(); if (typeof renderStats === "function") renderStats(); }; }
   addEventListener("mousemove", (e) => { const lb = $("lowBtn"); lb.classList.toggle("show", e.clientX > innerWidth - (low ? 90 : 280) && e.clientY < 120); }, { passive: true });
