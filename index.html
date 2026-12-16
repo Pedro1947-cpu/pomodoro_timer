@@ -295,7 +295,7 @@
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
 <button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
-<div class="ver" id="ver">v55 · 15 dic 23:25</div>
+<div class="ver" id="ver">v56 · 16 dic 12:40</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -484,7 +484,24 @@
         if (rem <= 0.08 || cur.ended) { cur.pause(); cur.volume = 0; cur = other; crossing = false; }
       }
     }
+    // En ordenador (Safari/Chrome de Mac) se usa Web Audio: el ruido vive en memoria y no pasa por la red.
+    // En Android (donde hace falta segundo plano y notificación) se usan las pistas <audio>.
+    const useAudioEl = /Android/i.test(navigator.userAgent);
+    let wctx = null, wgain = null;
+    function webOn() {
+      if (!wctx) {
+        wctx = new (window.AudioContext || window.webkitAudioContext)();
+        const N = 1 << 19, buf = wctx.createBuffer(1, N, wctx.sampleRate);
+        buf.copyToChannel(brownChannel(N, wctx.sampleRate), 0);
+        const src = wctx.createBufferSource(); src.buffer = buf; src.loop = true;
+        wgain = wctx.createGain(); wgain.gain.value = 0; src.connect(wgain); wgain.connect(wctx.destination); src.start();
+      }
+      if (wctx.state === "suspended") wctx.resume();
+      wgain.gain.cancelScheduledValues(wctx.currentTime); wgain.gain.setTargetAtTime(VOL, wctx.currentTime, 0.4);
+    }
+    function webOff() { if (wctx && wgain) { wgain.gain.cancelScheduledValues(wctx.currentTime); wgain.gain.setTargetAtTime(0, wctx.currentTime, 0.15); setTimeout(() => { try { if (wgain.gain.value < 0.01) wctx.suspend(); } catch {} }, 900); } }
     function onGenerated() {
+      if (!useAudioEl) { try { webOn(); } catch {} return; }
       try {
         want = true;
         if (!gA) { const u = wavUrl(); gA = new Audio(u); gB = new Audio(u); gA.preload = gB.preload = "auto"; gA.loop = gB.loop = true; }   // loop = red de seguridad: nunca se queda en silencio
@@ -494,7 +511,7 @@
         clearInterval(gTimer); gTimer = setInterval(gStep, 250);
       } catch {}
     }
-    function offGenerated() { try { want = false; clearInterval(gTimer); [gA, gB].forEach((e) => e && e.pause()); crossing = false; } catch {} }
+    function offGenerated() { if (!useAudioEl) { try { webOff(); } catch {} return; } try { want = false; clearInterval(gTimer); [gA, gB].forEach((e) => e && e.pause()); crossing = false; } catch {} }
     return {
       on() { if (muted) return; onGenerated(); },
       off() { if (el && !el.paused) ramp(0, 300); offGenerated(); },
