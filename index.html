@@ -295,7 +295,7 @@
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
 <button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
-<div class="ver" id="ver">v61 · 16 dic 17:00</div>
+<div class="ver" id="ver">v62 · 16 dic 17:10</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -684,7 +684,7 @@
       const r = await fetch(syncUrl());
       if (r.ok) {
         const doc = await r.json();
-        try { const rd = JSON.parse(doc.fields.data.stringValue); remoteCycle = rd.cycle || null; if (rd.timer && rd.timer.dev !== DEV && rd.timer.t > tmT) applyRemoteTimer(rd.timer); if (mergeData(rd)) { save(); if (!ticker && remaining === total && mode === "rest") setMode("rest"); render(); renderTabs(); renderStreak(); } } catch {}
+        try { const rd = JSON.parse(doc.fields.data.stringValue); remoteCycle = rd.cycle || null; if (rd.timer && rd.timer.dev !== DEV && (rd.timer.t > tmT || (rd.timer.t === tmT && isMaster))) applyRemoteTimer(rd.timer); if (mergeData(rd)) { save(); if (!ticker && remaining === total && mode === "rest") setMode("rest"); render(); renderTabs(); renderStreak(); } } catch {}
       } else if (r.status !== 404) throw new Error("HTTP " + r.status);
       const body = { fields: { data: { stringValue: JSON.stringify({ log: S.log, bestStreak: S.bestStreak, cycle: (isMaster ? S.cycle : (remoteCycle || S.cycle)) || null, timer: { mode, total, remaining, endAt: ticker ? endAt : null, t: tmT, dev: DEV } }) } } };
       const w = await fetch(syncUrl() + "&updateMask.fieldPaths=data", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
