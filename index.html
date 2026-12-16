@@ -295,7 +295,7 @@
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
 <button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
-<div class="ver" id="ver">v59 · 16 dic 14:50</div>
+<div class="ver" id="ver">v60 · 16 dic 15:05</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -371,7 +371,9 @@
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const today = () => ({ focus: 0, rest: 0, ...(S.log[dayKey()] || {}) });
   // Ciclo del día: barritas completadas hacia el descanso largo. Se reinicia solo al cambiar de día.
-  const cycleN = () => (S.cycle && S.cycle.day === dayKey() ? S.cycle.n : 0);
+  // El ciclo se calcula de los contadores del día (así móvil y PC siempre coinciden):
+  // 1-3 concentraciones = 1-3 barras; al llegar a un múltiplo de 4, las 4 barras hasta que se hace el descanso (que es el largo).
+  const cycleN = () => { const t = today(), f = t.focus; if (!f) return 0; const r = f % CYCLE; return r ? r : (t.rest < f ? CYCLE : 0); };
   let shortRest = false;                          // tocar "Descanso" estando ya en descanso largo lo pasa a 10 min (y al revés)
   const restMinutes = () => (cycleN() >= CYCLE && !shortRest ? LONG_REST : MINUTES.rest);
   let low = false;                                // modo de bajo rendimiento: concentración de 20 min
@@ -725,9 +727,6 @@
     if (!asked && "Notification" in window && Notification.permission === "default") {
       asked = true; try { Notification.requestPermission(); } catch {}
     }
-    // Ciclo automático: al empezar el descanso largo (o una concentración con el ciclo ya lleno) las barras se vacían,
-    // así la siguiente concentración cuenta como la 1.ª y su descanso vuelve a ser de 10 min.
-    if (cycleN() >= CYCLE) { S.cycle = { day: dayKey(), n: 0, t: Date.now() }; save(); renderStreak && renderStreak(); }
     endAt = Date.now() + remaining * 1000;
     ticker = setInterval(tick, 250);
     if (mode === "focus") noise.on(); else restMusic.on();
@@ -799,7 +798,7 @@
     const m = Math.floor(remaining / 60), s = remaining % 60;
     $("tm").textContent = pad(m); $("ts").textContent = pad(s);
     $("phaseLabel").textContent = mode === "rest" && total === LONG_REST * 60 ? `Descanso largo · ${LONG_REST} min` : MODES[mode].phase;
-    const n = cycleN();
+    const n = (ticker && mode === "rest" && total === LONG_REST * 60) ? 0 : cycleN();     // al empezar el descanso largo las barras se vacían
     document.querySelectorAll("#cycle i").forEach((el, k) => {
       el.classList.toggle("on", k < n);
       el.classList.toggle("now", k === n && mode === "focus" && !!ticker);
@@ -867,7 +866,7 @@
     lb.onclick = () => { low = !low; try { localStorage.setItem("miPomodoro.low", low ? "1" : "0"); } catch {} paint(); if (!ticker && mode === "focus") setMode("focus"); renderStreak(); if (typeof renderStats === "function") renderStats(); }; }
   addEventListener("mousemove", (e) => { const lb = $("lowBtn"); lb.classList.toggle("show", e.clientX > innerWidth - (low ? 90 : 280) && e.clientY < 120); }, { passive: true });
   document.documentElement.addEventListener("mouseleave", () => $("lowBtn").classList.remove("show"));
-  $("cycle").onclick = () => { shortRest = false; S.cycle = { day: dayKey(), n: 0, t: Date.now() }; save(); if (ticker) { render(); return; } setMode(mode); renderStreak(); };
+  $("cycle").onclick = () => { if (!ticker && mode === "rest" && cycleN() >= CYCLE) { shortRest = !shortRest; setMode("rest"); } };   // tocar las barras: alterna 30 / 10 min si hace falta
   $("startBtn").onclick = () => { if (ticker) { tick(); stop(); } else start(); };
   // ======================= Estadísticas =======================
   const DOW = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -996,7 +995,7 @@
             ["keydown", "pointerdown"].forEach((ev) => addEventListener(ev, go, true));
           }
         }                                                    // si ya terminó mientras estaba cerrada: fase completa, sin contar
-      } else if (t.remaining > 0 && t.remaining <= total) {
+      } else if (t.remaining > 0 && t.remaining <= total && t.remaining < (t.total || total)) {
         remaining = t.remaining;                             // estaba en pausa
       }
     }
