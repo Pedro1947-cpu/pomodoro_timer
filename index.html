@@ -295,7 +295,7 @@
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
 <button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
-<div class="ver" id="ver">v58 · 16 dic 14:40</div>
+<div class="ver" id="ver">v59 · 16 dic 14:50</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -646,9 +646,14 @@
     }
     if ((remote.bestStreak || 0) > S.bestStreak) { S.bestStreak = remote.bestStreak; changed = true; }
     const rc = remote.cycle, lc = S.cycle;
-    if (rc && (!lc || (rc.t || 0) > (lc.t || 0) || (!rc.t && !lc.t && (rc.day > lc.day || (rc.day === lc.day && rc.n > lc.n))))) { S.cycle = rc; changed = true; }
+    // El ordenador manda: su ciclo (barras y descanso largo) nunca lo pisa el móvil; el móvil siempre copia el del ordenador.
+    if (rc && !isMaster && JSON.stringify(rc) !== JSON.stringify(lc)) { S.cycle = rc; changed = true; }
+    else if (rc && isMaster && !lc) { S.cycle = rc; changed = true; }
+    else if (false && rc && (!lc || (rc.t || 0) > (lc.t || 0) || (!rc.t && !lc.t && (rc.day > lc.day || (rc.day === lc.day && rc.n > lc.n))))) { S.cycle = rc; changed = true; }
     return changed;
   }
+  const isMaster = !/Android|iPhone|iPad/i.test(navigator.userAgent) && !(window.matchMedia && matchMedia("(hover: none)").matches);
+  let remoteCycle = null;
   let syncBusy = false;
   async function syncNow(quiet) {
     if (!syncOn() || syncBusy) return;
@@ -657,9 +662,9 @@
       const r = await fetch(syncUrl());
       if (r.ok) {
         const doc = await r.json();
-        try { if (mergeData(JSON.parse(doc.fields.data.stringValue))) { save(); if (!ticker && remaining === total && mode === "rest") setMode("rest"); render(); renderTabs(); renderStreak(); } } catch {}
+        try { const rd = JSON.parse(doc.fields.data.stringValue); remoteCycle = rd.cycle || null; if (mergeData(rd)) { save(); if (!ticker && remaining === total && mode === "rest") setMode("rest"); render(); renderTabs(); renderStreak(); } } catch {}
       } else if (r.status !== 404) throw new Error("HTTP " + r.status);
-      const body = { fields: { data: { stringValue: JSON.stringify({ log: S.log, bestStreak: S.bestStreak, cycle: S.cycle || null }) } } };
+      const body = { fields: { data: { stringValue: JSON.stringify({ log: S.log, bestStreak: S.bestStreak, cycle: (isMaster ? S.cycle : (remoteCycle || S.cycle)) || null }) } } };
       const w = await fetch(syncUrl() + "&updateMask.fieldPaths=data", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!w.ok) throw new Error("HTTP " + w.status);
       if (!quiet) setSyncMsg("Sincronizado ✓ " + new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }));
