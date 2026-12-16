@@ -295,7 +295,7 @@
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
 <button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
-<div class="ver" id="ver">v60 · 16 dic 15:05</div>
+<div class="ver" id="ver">v61 · 16 dic 17:00</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -391,6 +391,15 @@
 
   // ======================= Temporizador =======================
   let mode = "focus", total, remaining, endAt = null, ticker = null, asked = false;
+  // Sincronización del temporizador (fase, tiempo, pausa/marcha): gana el cambio más reciente.
+  let DEV = ""; try { DEV = localStorage.getItem("miPomodoro.dev") || ""; if (!DEV) { DEV = Math.random().toString(36).slice(2, 10); localStorage.setItem("miPomodoro.dev", DEV); } } catch { DEV = "x" + Math.random(); }
+  let tmT = 0; try { tmT = +localStorage.getItem("miPomodoro.tmT") || 0; } catch {}
+  let applyingRemote = false, remoteRun = false, mkT = null;
+  function markTimer() {
+    if (applyingRemote) return;
+    tmT = Date.now(); try { localStorage.setItem("miPomodoro.tmT", String(tmT)); } catch {}
+    clearTimeout(mkT); mkT = setTimeout(() => { if (typeof syncNow === "function") syncNow(true); }, 400);
+  }
 
   // ======================= Ruido marrón (generado aquí, sin descargas) =======================
   let muted = false;
@@ -657,6 +666,17 @@
   const isMaster = !/Android|iPhone|iPad/i.test(navigator.userAgent) && !(window.matchMedia && matchMedia("(hover: none)").matches);
   let remoteCycle = null;
   let syncBusy = false;
+  function applyRemoteTimer(rt) {
+    applyingRemote = true;
+    try {
+      if (ticker) clearInterval(ticker); ticker = null; noise.off(); restMusic.off();
+      mode = MODES[rt.mode] ? rt.mode : "focus"; total = rt.total || minutesFor(mode) * 60; remoteRun = false;
+      if (rt.endAt && rt.endAt > Date.now() + 500) { remaining = Math.round((rt.endAt - Date.now()) / 1000); endAt = rt.endAt; ticker = setInterval(tick, 250); remoteRun = true; }
+      else { endAt = null; remaining = rt.endAt ? total : Math.min(total, rt.remaining); }
+      tmT = rt.t; try { localStorage.setItem("miPomodoro.tmT", String(tmT)); } catch {}
+      render(); renderTabs();
+    } finally { applyingRemote = false; }
+  }
   async function syncNow(quiet) {
     if (!syncOn() || syncBusy) return;
     syncBusy = true;
@@ -664,9 +684,9 @@
       const r = await fetch(syncUrl());
       if (r.ok) {
         const doc = await r.json();
-        try { const rd = JSON.parse(doc.fields.data.stringValue); remoteCycle = rd.cycle || null; if (mergeData(rd)) { save(); if (!ticker && remaining === total && mode === "rest") setMode("rest"); render(); renderTabs(); renderStreak(); } } catch {}
+        try { const rd = JSON.parse(doc.fields.data.stringValue); remoteCycle = rd.cycle || null; if (rd.timer && rd.timer.dev !== DEV && rd.timer.t > tmT) applyRemoteTimer(rd.timer); if (mergeData(rd)) { save(); if (!ticker && remaining === total && mode === "rest") setMode("rest"); render(); renderTabs(); renderStreak(); } } catch {}
       } else if (r.status !== 404) throw new Error("HTTP " + r.status);
-      const body = { fields: { data: { stringValue: JSON.stringify({ log: S.log, bestStreak: S.bestStreak, cycle: (isMaster ? S.cycle : (remoteCycle || S.cycle)) || null }) } } };
+      const body = { fields: { data: { stringValue: JSON.stringify({ log: S.log, bestStreak: S.bestStreak, cycle: (isMaster ? S.cycle : (remoteCycle || S.cycle)) || null, timer: { mode, total, remaining, endAt: ticker ? endAt : null, t: tmT, dev: DEV } }) } } };
       const w = await fetch(syncUrl() + "&updateMask.fieldPaths=data", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!w.ok) throw new Error("HTTP " + w.status);
       if (!quiet) setSyncMsg("Sincronizado ✓ " + new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }));
@@ -694,7 +714,7 @@
     };
     $("syncOff").onclick = () => { localStorage.removeItem(SKEY); $("syncCode").value = ""; setSyncMsg("Sincronización desactivada en este dispositivo."); };
     document.addEventListener("visibilitychange", () => { if (!document.hidden) syncNow(true); });
-    setInterval(() => { if (!document.hidden) syncNow(true); }, 60000);
+    setInterval(() => { if (!document.hidden) syncNow(true); }, 20000);
     setTimeout(() => syncNow(true), 800);
   })();
 
@@ -721,25 +741,28 @@
   }
   function loadTimer() { try { return JSON.parse(localStorage.getItem(TKEY) || "null"); } catch { return null; } }
 
-  function setMode(m) { stop(); mode = m; total = minutesFor(m) * 60; remaining = total; render(); }
+  function setMode(m) { stop(); mode = m; total = minutesFor(m) * 60; remaining = total; render(); markTimer(); }
   function start() {
     if (ticker) return;
     if (!asked && "Notification" in window && Notification.permission === "default") {
       asked = true; try { Notification.requestPermission(); } catch {}
     }
     endAt = Date.now() + remaining * 1000;
+    remoteRun = false;
     ticker = setInterval(tick, 250);
     if (mode === "focus") noise.on(); else restMusic.on();
-    render();
+    render(); markTimer();
   }
-  function stop() { if (ticker) { clearInterval(ticker); nextQuote(); } ticker = null; endAt = null; noise.off(); restMusic.off(); render(); }
+  function stop() { if (ticker) { clearInterval(ticker); nextQuote(); } ticker = null; endAt = null; remoteRun = false; noise.off(); restMusic.off(); render(); markTimer(); }
   function tick() {
     remaining = Math.max(0, Math.round((endAt - Date.now()) / 1000));
     render();
     if (remaining <= 0) finish();
   }
   function finish() {
+    const fromRemote = remoteRun;                       // si este dispositivo solo estaba siguiendo al otro, no cuenta la sesión dos veces
     stop();
+    if (fromRemote) { const wf = mode === "focus"; notify(wf ? "¡Pomodoro completado!" : "Descanso terminado", wf ? "Toca descansar." : "Vuelve a concentrarte."); beep(); shortRest = false; setMode(wf ? "rest" : "focus"); renderTabs(); renderStreak(); return; }
     const wasFocus = mode === "focus";
     const wasLong = !wasFocus && total === LONG_REST * 60 && cycleN() >= CYCLE;
     const light = wasFocus && total === LOW_MIN * 60;        // repaso ligero: solo suma a las estadísticas
@@ -980,6 +1003,7 @@
 
   // ======================= Arranque =======================
   (function restore() {
+    applyingRemote = true;                                    // restaurar no cuenta como "cambio nuevo" a efectos de sincronización
     const t = loadTimer();
     const m = t && MODES[t.mode] ? t.mode : "focus";
     setMode(m);                                              // deja el temporizador completo de esa fase
@@ -1000,6 +1024,7 @@
       }
     }
   })();
+  applyingRemote = false;
   timerReady = true;
   renderTabs(); renderStreak();
 })();
