@@ -295,7 +295,7 @@
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
 <button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
-<div class="ver" id="ver">v56 · 16 dic 12:40</div>
+<div class="ver" id="ver">v57 · 16 dic 12:55</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -577,7 +577,7 @@
     }
     let speed = .1, last = 0, clock = 0;
     function draw(t) {
-      const dt = last ? Math.min(t - last, 50) : 16; last = t;
+      const dt = last ? Math.min(t - last, 70) : 16; last = t;
       const running = $("stage").classList.contains("running");
       speed += ((running ? .3 : .1) - speed) * Math.min(1, dt / 900);   // se aviva al empezar y se calma al pausar
       clock += dt * speed;
@@ -595,7 +595,8 @@
         g.lineWidth = 2; g.shadowColor = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},.6)`; g.shadowBlur = 14; g.stroke();
       }
     }
-    function loop(t) { if (!document.hidden) draw(t); requestAnimationFrame(loop); }
+    let lastDraw = 0;
+    function loop(t) { if (!document.hidden && t - lastDraw >= 33) { lastDraw = t; draw(t); } requestAnimationFrame(loop); }   // 30 fps: el movimiento es lento y gasta la mitad
     size(); addEventListener("resize", () => { size(); if (still) draw(0); });
     if (still) draw(0); else requestAnimationFrame(loop);
   })();
