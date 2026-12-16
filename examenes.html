@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b12">
+<title>Exámenes</title>
+<link rel="icon" href="favicon-32.png">
+<style>
+  :root { --accent: rgb(141,123,208); --bg: #0b0b12; --card: rgba(22,20,32,.9); --muted: rgba(255,255,255,.55); --warn: #f2b45a; --bad: #ff7b7b; --ok: #7bd88f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 25% 15%, #2b2340, var(--bg) 65%); color: #eee; font-family: -apple-system, "Segoe UI", Helvetica, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 28px 16px 80px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; } .sub { color: var(--muted); font-size: .85rem; margin: 0 0 20px; }
+  .global { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; font-size: .85rem; color: var(--muted); }
+  input, button { font: inherit; color: #fff; }
+  input { background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.12); border-radius: 10px; padding: 8px 10px; width: 100%; }
+  input[type=number] { width: 80px; }
+  .card { background: var(--card); border: 1px solid rgba(255,255,255,.08); border-radius: 20px; padding: 16px; margin-bottom: 14px; }
+  .row { display: grid; grid-template-columns: 1.6fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+  label { display: block; font-size: .72rem; color: var(--muted); margin-bottom: 4px; }
+  .res { margin-top: 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .res div { background: rgba(255,255,255,.05); border-radius: 12px; padding: 10px; }
+  .res b { display: block; font-size: 1.35rem; } .res span { font-size: .72rem; color: var(--muted); }
+  .status { margin-top: 10px; font-size: .85rem; padding: 8px 12px; border-radius: 10px; }
+  .ok { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+  .warn { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+  .bad { background: color-mix(in srgb, var(--bad) 15%, transparent); color: var(--bad); }
+  .btn { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 9px 14px; cursor: pointer; }
+  .btn.main { background: var(--accent); border-color: transparent; }
+  .del { float: right; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: .8rem; }
+  .gate { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: var(--bg); transition: opacity .6s ease, visibility .6s; }
+  .gate.hide { opacity: 0; visibility: hidden; }
+  .gate p { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: clamp(1.5rem, 5vw, 2.4rem); text-align: center; margin: 0 20px 26px; }
+  .gate div { text-align: center; }
+  .ver { position: fixed; right: 12px; bottom: 8px; font-size: .68rem; color: rgba(255,255,255,.35); }
+  @media (max-width: 520px) { .row, .row3, .res { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<div class="gate" id="gate"><div><p>¿Otra vez pensando en Miriam?</p><button class="btn main" id="enter">No. A estudiar.</button></div></div>
+
+<main>
+  <h1>Exámenes</h1>
+  <p class="sub">Días que faltan, horas que necesitas y cuándo empieza el periodo crítico.</p>
+
+  <div class="global">
+    <span>Horas de estudio al día:</span><input type="number" id="hpd" min="0.5" step="0.5" value="4">
+    <span>Pomodoros de 50 min ≈ <b id="pomos">5</b> al día</span>
+  </div>
+
+  <div id="list"></div>
+  <button class="btn" id="add">+ Añadir examen</button>
+</main>
+<div class="ver">esqueleto v1 · 17 dic</div>
+
+<script>
+(() => {
+  "use strict";
+  const KEY = "miExamenes.v1", $ = (id) => document.getElementById(id);
+  let D = { hpd: 4, exams: [] };
+  try { D = { ...D, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
+  if (!D.exams.length) D.exams = [{ name: "", date: "", topics: 0, done: 0, hpt: 2 }];
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch {} };
+
+  // Puerta de entrada
+  $("enter").onclick = () => $("gate").classList.add("hide");
+
+  const DAY = 864e5;
+  const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+  const fmt = (d) => d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" });
+
+  function calc(e) {
+    if (!e.date) return null;
+    const exam = new Date(e.date + "T00:00:00"), t0 = today0();
+    const daysLeft = Math.round((exam - t0) / DAY);                       // días hasta el examen (sin contar el del examen)
+    const hoursLeft = Math.max(0, (e.topics - e.done) * e.hpt);           // lo que te falta
+    const hoursZero = e.topics * e.hpt;                                   // si no hubieras estudiado nada
+    const daysNeeded = Math.ceil(hoursLeft / D.hpd);
+    const critical = new Date(exam - Math.ceil(hoursZero / D.hpd) * DAY);  // último día para empezar desde cero
+    const startBy = new Date(exam - daysNeeded * DAY);                    // último día para empezar con lo que llevas
+    const perDay = daysLeft > 0 ? hoursLeft / daysLeft : Infinity;
+    return { daysLeft, hoursLeft, daysNeeded, critical, startBy, perDay };
+  }
+
+  function render() {
+    $("hpd").value = D.hpd; $("pomos").textContent = Math.round(D.hpd * 60 / 50);
+    const box = $("list"); box.innerHTML = "";
+    D.exams.forEach((e, i) => {
+      const c = document.createElement("div"); c.className = "card";
+      c.innerHTML = `
+        <button class="del" data-i="${i}">quitar</button>
+        <div class="row">
+          <div><label>Asignatura</label><input data-k="name" value="${(e.name || "").replace(/"/g, "&quot;")}" placeholder="Bioquímica (extraordinaria)"></div>
+          <div><label>Fecha del examen</label><input data-k="date" type="date" value="${e.date || ""}"></div>
+        </div>
+        <div class="row3">
+          <div><label>Temas en total</label><input data-k="topics" type="number" min="0" value="${e.topics}"></div>
+          <div><label>Temas ya estudiados</label><input data-k="done" type="number" min="0" value="${e.done}"></div>
+          <div><label>Horas por tema</label><input data-k="hpt" type="number" min="0.5" step="0.5" value="${e.hpt}"></div>
+        </div>
+        <div class="out"></div>`;
+      c.querySelectorAll("input").forEach((inp) => inp.oninput = () => {
+        const k = inp.dataset.k; e[k] = inp.type === "number" ? Math.max(0, +inp.value || 0) : inp.value; save(); paintOut(c, e);
+      });
+      c.querySelector(".del").onclick = () => { D.exams.splice(i, 1); save(); render(); };
+      box.appendChild(c); paintOut(c, e);
+    });
+  }
+
+  function paintOut(card, e) {
+    const o = card.querySelector(".out"), r = calc(e);
+    if (!r) { o.innerHTML = '<p class="status warn">Pon la fecha para calcular.</p>'; return; }
+    let st;
+    if (r.daysLeft < 0) st = ['ok', "Examen pasado."];
+    else if (r.hoursLeft === 0) st = ['ok', "Temario cubierto: toca repasar."];
+    else if (r.daysNeeded > r.daysLeft) st = ['bad', `Periodo crítico: a ${D.hpd} h/día no llegas. Necesitas ${r.perDay.toFixed(1)} h/día desde hoy.`];
+    else if (r.daysNeeded >= r.daysLeft - 2) st = ['warn', `Justo: empieza ya, como muy tarde el ${fmt(r.startBy)}.`];
+    else st = ['ok', `En plazo. Como muy tarde, empieza el ${fmt(r.startBy)}.`];
+    o.innerHTML = `
+      <div class="res">
+        <div><b>${Math.max(0, r.daysLeft)}</b><span>días que faltan</span></div>
+        <div><b>${r.hoursLeft}</b><span>horas que te faltan</span></div>
+        <div><b>${fmt(r.critical)}</b><span>inicio crítico si partieras de cero</span></div>
+      </div>
+      <p class="status ${st[0]}">${st[1]}</p>`;
+  }
+
+  $("hpd").oninput = () => { D.hpd = Math.max(0.5, +$("hpd").value || 4); save(); render(); };
+  $("add").onclick = () => { D.exams.push({ name: "", date: "", topics: 0, done: 0, hpt: 2 }); save(); render(); };
+  render();
+})();
+</script>
+</body>
+</html>
