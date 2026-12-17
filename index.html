@@ -298,7 +298,7 @@
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
 <button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
-<div class="ver" id="ver">v63 · 17 dic 16:15</div>
+<div class="ver" id="ver">v64 · 17 dic 16:25</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -655,8 +655,8 @@
     let changed = false;
     for (const [d, r] of Object.entries(remote.log || {})) {
       const l = S.log[d] || { focus: 0, rest: 0 };
-      const m = { focus: Math.max(l.focus || 0, r.focus || 0), rest: Math.max(l.rest || 0, r.rest || 0), light: Math.max(l.light || 0, r.light || 0) };
-      if (m.focus !== l.focus || m.rest !== l.rest || m.light !== (l.light || 0)) { S.log[d] = m; changed = true; }
+      const m = { focus: Math.max(l.focus || 0, r.focus || 0), rest: Math.max(l.rest || 0, r.rest || 0), light: Math.max(l.light || 0, r.light || 0), extra: Math.max(l.extra || 0, r.extra || 0) };
+      if (m.focus !== l.focus || m.rest !== l.rest || m.light !== (l.light || 0) || m.extra !== (l.extra || 0)) { S.log[d] = m; changed = true; }
     }
     if ((remote.bestStreak || 0) > S.bestStreak) { S.bestStreak = remote.bestStreak; changed = true; }
     const rc = remote.cycle, lc = S.cycle;
@@ -744,6 +744,16 @@
   }
   function loadTimer() { try { return JSON.parse(localStorage.getItem(TKEY) || "null"); } catch { return null; } }
 
+  // Concentración abandonada a medias: suma a las estadísticas los minutos hechos, en bloques de 5 (sin tocar barra ni racha)
+  function keepPartial() {
+    if (mode !== "focus") return 0;
+    const left = ticker ? Math.max(0, Math.round((endAt - Date.now()) / 1000)) : remaining;
+    const m = Math.floor((total - left) / 300) * 5;
+    if (m <= 0 || left <= 0) return 0;
+    const t = today(); t.extra = (t.extra || 0) + m; S.log[dayKey()] = t; save();
+    if (typeof syncNow === "function") syncNow(true);
+    return m;
+  }
   function setMode(m) { stop(); mode = m; total = minutesFor(m) * 60; remaining = total; render(); markTimer(); }
   function start() {
     if (ticker) return;
@@ -855,7 +865,7 @@
       b.className = "tab"; b.role = "tab"; b.dataset.mode = k;
       b.textContent = MODES[k].tab;
       const c = document.createElement("small"); c.textContent = t[k]; b.appendChild(c);
-      b.onclick = () => { if (k === "rest" && mode === "rest" && !ticker && cycleN() >= CYCLE) shortRest = !shortRest; setMode(k); };
+      b.onclick = () => { keepPartial(); if (k === "rest" && mode === "rest" && !ticker && cycleN() >= CYCLE) shortRest = !shortRest; setMode(k); };
       box.appendChild(b);
     }
     render();
@@ -893,7 +903,7 @@
   addEventListener("mousemove", (e) => { const lb = $("lowBtn"), x = e.clientX > innerWidth - 280; lb.classList.toggle("show", e.clientX > innerWidth - (low ? 90 : 280) && e.clientY < 120); $("mealBtn").classList.toggle("show", x && e.clientY < 120); }, { passive: true });
   document.documentElement.addEventListener("mouseleave", () => { $("lowBtn").classList.remove("show"); $("mealBtn").classList.remove("show"); });
   // Botón de comida: deja el pomodoro a medias o el descanso pendiente y vuelve a una concentración completa, sin contar nada
-  $("mealBtn").onclick = () => { shortRest = false; setMode("focus"); renderTabs(); const q = $("quote"); if (q) q.textContent = "Comida hecha. Concentración completa, cuando quieras."; };
+  $("mealBtn").onclick = () => { const kept = keepPartial(); shortRest = false; setMode("focus"); renderTabs(); const q = $("quote"); if (q) q.textContent = (kept ? kept + " min guardados en tus estadísticas. " : "") + "Concentración completa, cuando quieras."; };
   $("cycle").onclick = () => { if (!ticker && mode === "rest" && cycleN() >= CYCLE) { shortRest = !shortRest; setMode("rest"); } };   // tocar las barras: alterna 30 / 10 min si hace falta
   $("startBtn").onclick = () => { if (ticker) { tick(); stop(); } else start(); };
   // ======================= Estadísticas =======================
@@ -903,7 +913,7 @@
   const midnight = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
   const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
   const mondayOf = (d) => addDays(midnight(d), -((d.getDay() + 6) % 7));
-  const minsOf = (d) => { const e = S.log[dayKey(d)] || {}; return (e.focus || 0) * MINUTES.focus + (e.light || 0) * LOW_MIN; };
+  const minsOf = (d) => { const e = S.log[dayKey(d)] || {}; return (e.focus || 0) * MINUTES.focus + (e.light || 0) * LOW_MIN + (e.extra || 0); };
   const fmt = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
   function bestStreak() {
     const days = Object.keys(S.log).filter((k) => S.log[k].focus).sort();
