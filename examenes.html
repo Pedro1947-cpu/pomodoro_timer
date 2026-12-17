@@ -53,7 +53,7 @@
   <div id="list"></div>
   <button class="btn" id="add">+ Añadir examen</button>
 </main>
-<div class="ver">esqueleto v1 · 17 dic</div>
+<div class="ver">v2 · 17 dic</div>
 
 <script>
 (() => {
@@ -61,6 +61,12 @@
   const KEY = "miExamenes.v1", $ = (id) => document.getElementById(id);
   let D = { hpd: 4, exams: [] };
   try { D = { ...D, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
+  if (!D.seedBioq) {
+    D.exams = D.exams.filter(e => e.name || e.date || e.topics);
+    if (!D.exams.some(e => /bioq/i.test(e.name))) D.exams.unshift({ name: "Bioquímica · temas 11–21", date: "2026-12-22", topics: 11, done: 0, hpt: 2 });
+    if (!localStorage.getItem(KEY)) D.hpd = 6;
+    D.seedBioq = 1;
+  }
   if (!D.exams.length) D.exams = [{ name: "", date: "", topics: 0, done: 0, hpt: 2 }];
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch {} };
 
