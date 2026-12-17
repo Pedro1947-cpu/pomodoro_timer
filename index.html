@@ -143,6 +143,8 @@
   /* Activo y sin el cursor cerca: se desliza y queda como un punto que asoma en el borde, siempre visible */
   .lowbtn.on:not(.show) { opacity: 1; pointer-events: auto; transform: none; width: 14px; height: 14px; padding: 0; right: -4px; top: 22px; color: transparent; border-radius: 50%; background: var(--accent); border-color: transparent; box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent); }
   @media (hover: none) { .lowbtn:not(.on) { opacity: 1; pointer-events: auto; transform: none; top: calc(44px + env(safe-area-inset-top)); } .lowbtn.on { top: calc(44px + env(safe-area-inset-top)); } }
+  .lowbtn.meal { top: 56px; }
+  @media (hover: none) { .lowbtn.meal { top: calc(84px + env(safe-area-inset-top)); } }
   .lowbtn:hover { color: #fff; }
   .lowbtn.on { color: #fff; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, rgba(16,16,22,.7)); }
   .mute { position: fixed; right: 12px; bottom: 28px; z-index: 6; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: rgba(16,16,22,.55); border: 1px solid rgba(255,255,255,.08); color: rgba(255,255,255,.55); transition: color .2s, background .2s, transform .2s; }
@@ -290,12 +292,13 @@
 <div class="cycle" id="cycle" aria-label="Concentraciones del día hacia el descanso largo"><i></i><i></i><i></i><i></i></div>
 <div class="credit" id="credit"></div>
 <button class="lowbtn" id="lowBtn" type="button" title="Modo de bajo rendimiento: concentración de 20 min" aria-pressed="false">Bajo rendimiento · 20 min</button>
+<button class="lowbtn meal" id="mealBtn" type="button" title="Vuelvo de comer: reinicia una concentración completa">🍽 Vuelvo de comer</button>
 <button class="mute" id="muteBtn" aria-label="Quitar la música" title="Quitar / poner la música">
   <svg class="i on" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
   <svg class="i off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>
 </button>
 <button type="button" class="upd" id="updBar"><img src="icon-192.png" alt=""><div><b>Pomodoro</b><span>Hay una versión nueva</span></div><em>Actualizar</em></button>
-<div class="ver" id="ver">v62 · 16 dic 17:10</div>
+<div class="ver" id="ver">v63 · 17 dic 16:15</div>
 <div class="start hidden" id="startBtn"></div>
 
 <div class="flame-dock" id="flameDock">
@@ -887,8 +890,10 @@
   { const lb = $("lowBtn"), paint = () => { lb.classList.toggle("on", low); lb.setAttribute("aria-pressed", low ? "true" : "false"); lb.textContent = "Bajo rendimiento · 20 min"; };
     paint();
     lb.onclick = () => { low = !low; try { localStorage.setItem("miPomodoro.low", low ? "1" : "0"); } catch {} paint(); if (!ticker && mode === "focus") setMode("focus"); renderStreak(); if (typeof renderStats === "function") renderStats(); }; }
-  addEventListener("mousemove", (e) => { const lb = $("lowBtn"); lb.classList.toggle("show", e.clientX > innerWidth - (low ? 90 : 280) && e.clientY < 120); }, { passive: true });
-  document.documentElement.addEventListener("mouseleave", () => $("lowBtn").classList.remove("show"));
+  addEventListener("mousemove", (e) => { const lb = $("lowBtn"), x = e.clientX > innerWidth - 280; lb.classList.toggle("show", e.clientX > innerWidth - (low ? 90 : 280) && e.clientY < 120); $("mealBtn").classList.toggle("show", x && e.clientY < 120); }, { passive: true });
+  document.documentElement.addEventListener("mouseleave", () => { $("lowBtn").classList.remove("show"); $("mealBtn").classList.remove("show"); });
+  // Botón de comida: deja el pomodoro a medias o el descanso pendiente y vuelve a una concentración completa, sin contar nada
+  $("mealBtn").onclick = () => { shortRest = false; setMode("focus"); renderTabs(); const q = $("quote"); if (q) q.textContent = "Comida hecha. Concentración completa, cuando quieras."; };
   $("cycle").onclick = () => { if (!ticker && mode === "rest" && cycleN() >= CYCLE) { shortRest = !shortRest; setMode("rest"); } };   // tocar las barras: alterna 30 / 10 min si hace falta
   $("startBtn").onclick = () => { if (ticker) { tick(); stop(); } else start(); };
   // ======================= Estadísticas =======================
